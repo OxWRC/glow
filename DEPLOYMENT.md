@@ -309,8 +309,6 @@ Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `
 
    (For a demo, add `-f compose.yml -f compose.demo.yml` after `docker compose`.)
 
-Demo deployments: the ODK seed dump (`odk-central/postgres/seed/dev-seed.dump`) was not regenerated for 0.7, so the demo shows no data under the new IDs until it is rebuilt with `scripts/odk/generate_seed_dump.sh` (a long job, about 70 minutes).
-
 ## Monitoring (`status`/`doctor`)
 
 ```bash
