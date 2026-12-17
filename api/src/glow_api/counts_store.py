@@ -51,6 +51,7 @@ class CountsStore:
         self._combined = pd.DataFrame(columns=_COLUMNS)  # every school, as polled
         self._frame = pd.DataFrame(columns=_COLUMNS)  # known schools only
         self._unknown: dict[str, int] = {}
+        self._generation = 0  # bumped per new combined frame, so reapply can tell
         self._etags: dict[str, Optional[str]] = {}
         self._form_frames: dict[str, pd.DataFrame] = {}
         self._lock = threading.Lock()
@@ -91,10 +92,18 @@ class CountsStore:
             self._combined = combined
             self._frame = kept
             self._unknown = unknown
+            self._generation += 1
 
     def reapply(self) -> None:
-        """Re-split the held rows, after schools were added or removed."""
-        self._set_combined(self.all_frame())
+        """Re-split the held rows, after schools were added or removed. A poll
+        landing meanwhile wins: its frame was split with the newer schools."""
+        with self._lock:
+            combined, generation = self._combined, self._generation
+        kept, unknown = split_unknown_schools(combined, load_known_school_ids())
+        with self._lock:
+            if self._generation == generation:
+                self._frame = kept
+                self._unknown = unknown
 
     def all_frame(self) -> pd.DataFrame:
         """Every school's rows, unknown included: demo seeding creates schools

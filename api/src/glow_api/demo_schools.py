@@ -29,9 +29,16 @@ DEMO_SCHOOLS = {
 }
 
 
-def demo_school_name(code: str) -> str:
-    """Human name for a demo data school code; unknown codes keep the code."""
+def _legacy() -> dict[str, str]:
     # shortcut: the committed dev-seed.dump still carries uppercased names, drop
     # this lookup once it is regenerated with school IDs.
-    legacy = {n.upper(): n for n in DEMO_SCHOOLS.values()}
-    return DEMO_SCHOOLS.get(code) or legacy.get(code, code)
+    return {n.upper(): n for n in DEMO_SCHOOLS.values()}
+
+
+def is_demo_school(code: str) -> bool:
+    return code in DEMO_SCHOOLS or code in _legacy()
+
+
+def demo_school_name(code: str) -> str:
+    """Human name for a demo school code; others keep the code."""
+    return DEMO_SCHOOLS.get(code) or _legacy().get(code, code)

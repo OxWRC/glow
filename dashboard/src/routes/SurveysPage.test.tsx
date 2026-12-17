@@ -145,9 +145,12 @@ describe("SurveysPage", () => {
     server.use(listOk, links(["bewell_questionnaire"]));
     setup(`#school=${SCHOOL}&uid=${UID}`);
     const row = (await screen.findByText("BeWell")).closest("li")!;
-    expect(
-      await within(row).findByText("This link is currently unavailable."),
-    ).toBeTruthy();
+    const note = await within(row).findByText(
+      "This link is currently unavailable.",
+    );
+    expect(note.closest("[aria-live]")?.getAttribute("aria-live")).toBe(
+      "polite",
+    );
     expect(
       screen.getByRole("link", { name: "Start Demographics" }),
     ).toBeTruthy();

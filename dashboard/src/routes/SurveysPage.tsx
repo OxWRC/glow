@@ -253,29 +253,31 @@ function SurveyRow({
   return (
     <li className="flex items-center justify-between gap-4 rounded-md border border-gray-200 bg-white p-4">
       <span className="font-semibold">{title}</span>
-      {current === null ? (
-        <span>{t("surveys.linkLoading")}</span>
-      ) : current.url !== null ? (
-        <a
-          className="btn-primary"
-          href={withPrefill(current.url, school, uid)}
-          aria-label={t("surveys.startNamed", { title })}
-        >
-          {t("surveys.start")}
-        </a>
-      ) : (
-        <span className="flex items-center gap-2">
-          <span>{t("surveys.linkUnavailable")}</span>
-          <button
-            type="button"
-            className="btn-secondary"
-            aria-label={t("surveys.retryNamed", { title })}
-            onClick={() => setTries((n) => n + 1)}
+      <div aria-live="polite">
+        {current === null ? (
+          <span>{t("surveys.linkLoading")}</span>
+        ) : current.url !== null ? (
+          <a
+            className="btn-primary"
+            href={withPrefill(current.url, school, uid)}
+            aria-label={t("surveys.startNamed", { title })}
           >
-            {t("surveys.retry")}
-          </button>
-        </span>
-      )}
+            {t("surveys.start")}
+          </a>
+        ) : (
+          <span className="flex items-center gap-2">
+            <span>{t("surveys.linkUnavailable")}</span>
+            <button
+              type="button"
+              className="btn-secondary"
+              aria-label={t("surveys.retryNamed", { title })}
+              onClick={() => setTries((n) => n + 1)}
+            >
+              {t("surveys.retry")}
+            </button>
+          </span>
+        )}
+      </div>
     </li>
   );
 }

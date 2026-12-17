@@ -297,7 +297,7 @@ Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `
    sudo ./glowctl install --admin-email you@example.org
    ```
 
-   Add `--bundle DIR` for an offline install. `install` is idempotent: it moves `current` to the new release, starts empty databases (migrations run on API start), recreates the ODK accounts and project, publishes the forms, creates the student survey links, ensures the first GLOW admin and takes a first backup. Student survey links resolve when a student first opens `/surveys`, so there is no need to wait for ODK to finish registering the forms. Do not use `glowctl update` here: it assumes a healthy running stack and its rollback snapshot would restore old data.
+   Add `--bundle DIR` for an offline install. `install` is idempotent: it moves `current` to the new release, starts empty databases (migrations run on API start), recreates the ODK accounts and project, publishes the forms, creates the student survey links, ensures the first GLOW admin and takes a first backup. Student survey links resolve when a student first opens `/surveys`, so there is no need to wait for ODK to finish registering the forms. If a survey stays "currently unavailable", check the `install` output for the no-link warning, or the API log for "No link token", then rerun `glowctl install`. Do not use `glowctl update` here: it assumes a healthy running stack and its rollback snapshot would restore old data.
 6. Recreate other users: `sudo ./glowctl users add ...` and `users grant ...` (see [First admin and users](#first-admin-and-users)).
 7. Create the schools first; the API generates each school ID. There is no dashboard form for it: use the CLI (`docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api schools create "<name>"`, from `/opt/glow/current`) or `POST /admin/schools`.
 8. Then link school users to those schools (`glowctl users grant <email> --school "<name>"`). School users sign in and use "Generate student logins" (`/<locale>/generate-student-logins`) to reserve a student ID prefix and print logins; students open the public `/<locale>/surveys` page and pick their school.
@@ -306,6 +306,8 @@ Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `
    ```bash
    docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api vintages cut
    ```
+
+   (For a demo, add `-f compose.yml -f compose.demo.yml` after `docker compose`.)
 
 Demo deployments: the ODK seed dump (`odk-central/postgres/seed/dev-seed.dump`) was not regenerated for 0.7, so the demo shows no data under the new IDs until it is rebuilt with `scripts/odk/generate_seed_dump.sh` (a long job, about 70 minutes).
 

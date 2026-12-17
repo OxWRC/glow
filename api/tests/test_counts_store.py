@@ -289,3 +289,27 @@ def test_all_frame_keeps_unknown_schools_for_demo_seeding(monkeypatch):
     store.reapply()
 
     assert len(store.frame()) == 3
+
+
+def test_reapply_does_not_overwrite_a_poll_landing_during_it(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    store.refresh()
+    newer = pd.DataFrame(
+        {"uid": ["N:S1"], "school": ["AAAAA1"], "period_id": ["2026-01"]}
+    )
+    real_split = counts_module.split_unknown_schools
+    landed = []
+
+    def split_then_poll(frame, ids):
+        result = real_split(frame, ids)
+        if not landed:  # the poll lands after reapply read its frame
+            landed.append(True)
+            store._set_combined(newer)
+        return result
+
+    monkeypatch.setattr(counts_module, "split_unknown_schools", split_then_poll)
+    store.reapply()
+
+    assert list(store.frame()["uid"]) == ["N:S1"]

@@ -1,3 +1,4 @@
+from glow_api import database
 from glow_api.audit import AUDIT_ROUTES
 from glow_api.contract_examples import get_example
 from glow_api.database import list_schools
@@ -27,7 +28,8 @@ def test_demo_reset_invalidates_existing_tokens(auth_client):
     assert me.status_code == 403
 
 
-def test_demo_reset_restores_schools(auth_client, db_session):
+def test_demo_reset_restores_schools(auth_client, db_session, monkeypatch):
+    monkeypatch.setattr(database, "is_demo_school", lambda code: True)
     before = {s.odk_school_id for s in list_schools(db_session)}
     assert auth_client.post("/demo/reset").status_code == 204
     assert {s.odk_school_id for s in list_schools(db_session)} == before
@@ -57,6 +59,8 @@ def test_demo_reset_seeds_from_and_then_serves_unfiltered_counts(
     from glow_api.main import app
     from tests.mock_odk import MockODKClient
     import pandas as pd
+
+    monkeypatch.setattr(database, "is_demo_school", lambda code: True)
 
     known = {s.odk_school_id for s in db_session.query(School)}
     monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)

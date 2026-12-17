@@ -1,6 +1,7 @@
 """Tests for ODKClient's OData-based submission fetching."""
 
 import pytest
+import requests
 
 from glow_api.odk_client import ODKClient
 
@@ -218,7 +219,7 @@ def test_fetch_submissions_without_select_sends_no_params(client, monkeypatch):
     ) in calls
 
 
-def _link_client(client, monkeypatch, links, enketo_id="EID"):
+def _link_client(client, monkeypatch, links, enketo_id="EID", form_error=None):
     """Fake ODK HTTP: form read + public-links list; returns the request log."""
     calls = []
 
@@ -226,6 +227,8 @@ def _link_client(client, monkeypatch, links, enketo_id="EID"):
         calls.append(("GET", url))
         if url.endswith("/public-links"):
             return FakeResponse(payload=links)
+        if form_error:
+            raise form_error
         return FakeResponse(payload={"name": "BeWell", "enketoId": enketo_id})
 
     def post(url, **kw):
@@ -343,17 +346,24 @@ def test_public_link_success_cached_for_an_hour(client, monkeypatch):
     assert len(calls) > n
 
 
-def test_public_link_failure_cached_briefly_then_retried(client, monkeypatch):
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"enketo_id": None},  # form not registered with Enketo yet
+        {"form_error": requests.ConnectionError("ODK down")},
+    ],
+)
+def test_public_link_failure_cached_briefly_then_retried(client, monkeypatch, failure):
     now = [1000.0]
     client._clock = lambda: now[0]
     calls = _link_client(
-        client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}], None
+        client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}], **failure
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(Exception):
         client.get_public_form_link("f1")
     n = len(calls)
     now[0] += 29
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="recently failed"):
         client.get_public_form_link("f1")
     assert len(calls) == n  # cached failure: no ODK call
     now[0] += 2
