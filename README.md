@@ -89,7 +89,7 @@ This keeps ODK Central isolated from the dashboard while still allowing API-medi
 | `GLOW_ODK_API_PASSWORD` | `test-password` | ODK Central admin password |
 | `GLOW_ODK_PROJECT_ID` | `1` | ODK Central project ID |
 | `GLOW_ODK_FORM_ID` | `bewell_questionnaire` | ODK form ID |
-| `GLOW_DATA_CACHE_PATH` | *(none)* | Optional path for the live-counts cache (e.g., `/data/cache.parquet`); `glow-api demo reset` / `schools sync` seed schools from it |
+| `GLOW_DATA_CACHE_PATH` | *(none)* | Optional path for the live-counts cache (e.g., `/data/cache.parquet`); `glow-api demo reset` seeds demo schools from it |
 | `GLOW_DATA_REFRESH_HOURS` | `1` | How often to poll ODK Central for live collection counts (`uid`/`school`/date only). The full dataset is fetched only when a vintage is cut |
 | `GLOW_MIN_N` | `5` | Minimum distinct student count for suppression |
 | `GLOW_SECRET_KEY` | *(insecure default)* | JWT signing secret — **must be set in production** |

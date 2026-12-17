@@ -6,11 +6,12 @@ import { AdminPage } from "./AdminPage";
 
 const api = vi.hoisted(() => ({
   createUser: vi.fn().mockResolvedValue({}),
+  listSchools: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("../lib/api", () => ({
   listUsers: vi.fn().mockResolvedValue([]),
-  listSchools: vi.fn().mockResolvedValue([]),
+  listSchools: api.listSchools,
   createUser: api.createUser,
   updateUser: vi.fn(),
   deleteUser: vi.fn(),
@@ -49,6 +50,14 @@ async function openCreateForm() {
 }
 
 describe("AdminPage create user", () => {
+  it("shows each school's generated ID", async () => {
+    api.listSchools.mockResolvedValueOnce([
+      { id: 1, name: "Alpha", odk_school_id: "ABCDE0" },
+    ]);
+    await openCreateForm();
+    expect(await screen.findByText("ABCDE0")).toBeTruthy();
+  });
+
   it("submits the email address", async () => {
     const field = await openCreateForm();
     expect(field.getAttribute("type")).toBe("email");

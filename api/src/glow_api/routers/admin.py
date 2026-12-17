@@ -240,7 +240,6 @@ def create_new_school(
         name=payload.name,
         size=payload.size,
         category=payload.category,
-        odk_school_id=payload.odk_school_id,
     )
     request_context.record_event(
         "admin_mutation",
@@ -280,7 +279,6 @@ def update_existing_school(
         name=payload.name,
         size=payload.size,
         category=payload.category,
-        odk_school_id=payload.odk_school_id,
     )
 
     # Update neighbors if provided

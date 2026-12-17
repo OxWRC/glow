@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 from glow_api.auth import get_current_user, require_current_user
 from glow_api.counts_store import CountsStore, get_counts_store
 from glow_api.data import DataStore
-from glow_api.database import create_user, create_school, get_db
+from glow_api.database import create_demo_school, create_user, get_db
 from glow_api.metadata_models import Base
 from glow_api.main import app
 from glow_api.vintages import get_current_vintage_frame
@@ -108,19 +108,21 @@ def db_session(db_engine):
 @pytest.fixture(scope="function")
 def sample_schools(db_session):
     """Create sample schools in the test DB."""
-    alpha = create_school(
+    alpha = create_demo_school(
         db_session,
         name="Focus School Academy",
         size="medium",
         category="comprehensive",
         odk_school_id="FOCUS SCHOOL ACADEMY",
+        commit=True,
     )
-    beta = create_school(
+    beta = create_demo_school(
         db_session,
         name="Neighbouring School",
         size="large",
         category="academy",
         odk_school_id="NEIGHBOURING SCHOOL",
+        commit=True,
     )
     return {"Focus School Academy": alpha, "Neighbouring School": beta}
 

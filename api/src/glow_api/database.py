@@ -14,6 +14,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
+from glow_api import check_digit
 from glow_api.metadata_models import (
     ApiKey,
     School,
@@ -252,12 +253,32 @@ def get_school_by_id(db: Session, school_id: int) -> School | None:
 
 def create_school(
     db: Session,
+    *,
     name: str,
     size: str | None = None,
     category: str | None = None,
-    odk_school_id: str | None = None,
     commit: bool = True,
 ) -> School:
+    """Create a school with a generated, unique odk_school_id."""
+    while True:
+        code = check_digit.random_code(5)
+        if get_school_by_odk_school_id(db, code) is None:
+            break
+    return create_demo_school(
+        db, name=name, odk_school_id=code, size=size, category=category, commit=commit
+    )
+
+
+def create_demo_school(
+    db: Session,
+    *,
+    name: str,
+    odk_school_id: str,
+    size: str | None = None,
+    category: str | None = None,
+    commit: bool,
+) -> School:
+    """Demo seeding only: keep the data's own school ID."""
     school = School(
         name=name, size=size, category=category, odk_school_id=odk_school_id
     )
@@ -273,7 +294,6 @@ def update_school(
     name: str | None = None,
     size: str | None = None,
     category: str | None = None,
-    odk_school_id: str | None = None,
     commit: bool = True,
 ) -> School:
     if name is not None:
@@ -282,8 +302,6 @@ def update_school(
         school.size = size
     if category is not None:
         school.category = category
-    if odk_school_id is not None:
-        school.odk_school_id = odk_school_id
     db.commit() if commit else db.flush()
     db.refresh(school)
     return school
@@ -330,47 +348,6 @@ def set_statistical_neighbors(
     db.commit() if commit else db.flush()
     db.refresh(school)
     return school
-
-
-def extract_schools_from_dataframe(
-    db: Session, df: pd.DataFrame, commit: bool = True
-) -> list[School]:
-    """Extract unique ODK school values from a DataFrame and create School records.
-
-    Matches/links by odk_school_id (the raw ODK "school" field value), not by
-    display name, so a school already renamed by an admin doesn't get
-    re-created as a duplicate. Falls back to matching by name for schools
-    created before odk_school_id existed (name == the raw ODK value back
-    then) and backfills their odk_school_id, rather than colliding with
-    them on the name uniqueness constraint.
-
-    Returns list of created/existing schools.
-    """
-    if "school" not in df.columns:
-        raise ValueError("DataFrame does not contain 'school' column")
-
-    unique_schools = df["school"].dropna().unique()
-    created_schools = []
-
-    for odk_school_id in sorted(unique_schools):
-        existing = get_school_by_odk_school_id(db, odk_school_id)
-        if existing is None:
-            legacy = get_school_by_name(db, odk_school_id)
-            if legacy is not None and legacy.odk_school_id is None:
-                created_schools.append(
-                    update_school(
-                        db, legacy, odk_school_id=odk_school_id, commit=commit
-                    )
-                )
-                continue
-            school = create_school(
-                db, name=odk_school_id, odk_school_id=odk_school_id, commit=commit
-            )
-            created_schools.append(school)
-        else:
-            created_schools.append(existing)
-
-    return created_schools
 
 
 # API key CRUD operations
@@ -466,19 +443,16 @@ def grant_admins_all_schools(db: Session, commit: bool = True) -> int:
 
 def sync_schools(
     db: Session,
-    df: pd.DataFrame,
     min_geographical: int = 2,
     min_statistical: int = 2,
     rng: random.Random | None = None,
     commit: bool = True,
 ) -> list[School]:
-    """Extract schools from df, top up neighbours, grant admins all schools.
+    """Top up neighbours and grant admins all schools. Never creates schools.
 
-    Pass a seeded `rng` for reproducible neighbour assignment. Raises
-    ValueError if df has no 'school' column.
+    Pass a seeded `rng` for reproducible neighbour assignment.
     """
     rng = rng or random
-    extract_schools_from_dataframe(db, df, commit=commit)
     schools = sorted(list_schools(db), key=lambda s: s.id)
 
     for school in schools:
@@ -514,7 +488,13 @@ def seed_demo(db: Session, df: pd.DataFrame) -> None:
             School.__table__,
         ):
             db.execute(table.delete())
-        sync_schools(db, df, rng=random.Random(0), commit=False)
+        if "school" not in df.columns:
+            raise ValueError("DataFrame does not contain 'school' column")
+        for odk_school_id in sorted(df["school"].dropna().unique()):
+            create_demo_school(
+                db, name=odk_school_id, odk_school_id=odk_school_id, commit=False
+            )
+        sync_schools(db, rng=random.Random(0), commit=False)
         create_user(db, username="admin", is_admin=True, commit=False)
         grant_admins_all_schools(db, commit=False)
         db.commit()

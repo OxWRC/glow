@@ -54,6 +54,13 @@ def test_seed_demo_neighbours_are_reproducible(db_session, sample_df):
     assert snapshot() == first
 
 
+def test_seed_demo_creates_schools_from_data_ids(db_session, sample_df):
+    seed_demo(db_session, sample_df)
+    assert {s.odk_school_id for s in list_schools(db_session)} == set(
+        sample_df["school"].dropna().unique()
+    )
+
+
 def test_admin_gets_all_schools_after_seed(db_session, sample_df):
     seed_demo(db_session, sample_df)
     admin = get_user_by_username(db_session, "admin")

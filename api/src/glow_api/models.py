@@ -59,7 +59,7 @@ class SchoolCreate(BaseModel):
     name: str
     size: Optional[str] = None
     category: Optional[str] = None
-    odk_school_id: Optional[str] = None
+    model_config = {"extra": "forbid"}
 
 
 class SchoolRead(BaseModel):
@@ -83,9 +83,9 @@ class SchoolUpdate(BaseModel):
     name: Optional[str] = None
     size: Optional[str] = None
     category: Optional[str] = None
-    odk_school_id: Optional[str] = None
     geographical_neighbor_ids: Optional[list[int]] = None
     statistical_neighbor_ids: Optional[list[int]] = None
+    model_config = {"extra": "forbid"}
 
 
 # ---------------------------------------------------------------------------

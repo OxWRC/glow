@@ -423,6 +423,11 @@ export function AdminPage() {
                       />
                       <span className="text-sm text-gray-700">
                         {school.name}
+                        {school.odk_school_id && (
+                          <span className="ml-2 font-mono text-gray-500">
+                            {school.odk_school_id}
+                          </span>
+                        )}
                       </span>
                     </label>
                   ))}

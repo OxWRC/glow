@@ -279,26 +279,19 @@ def schools_list() -> None:
 @click.option(
     "--category", default=None, help="School category (e.g., comprehensive, academy)"
 )
-@click.option(
-    "--odk-school-id",
-    default=None,
-    help="Raw ODK 'school' submission value to link this school to (leave unset "
-    "for a school not yet connected to ODK data).",
-)
-def schools_create(
-    name: str, size: str | None, category: str | None, odk_school_id: str | None
-) -> None:
-    """Create a new school."""
+def schools_create(name: str, size: str | None, category: str | None) -> None:
+    """Create a new school with a generated school ID."""
     with SessionLocal() as db:
         existing = get_school_by_name(db, name)
         if existing is not None:
             click.echo(f"School '{name}' already exists.", err=True)
             sys.exit(1)
-        school = create_school(
-            db, name=name, size=size, category=category, odk_school_id=odk_school_id
-        )
+        school = create_school(db, name=name, size=size, category=category)
 
-    click.echo(f"School '{school.name}' created (id={school.id}).")
+    click.echo(
+        f"School '{school.name}' created (id={school.id}, "
+        f"school ID={school.odk_school_id})."
+    )
 
 
 @schools.command("sync")
@@ -320,25 +313,17 @@ def schools_create(
 def schools_sync(
     min_geographical: int, min_statistical: int, create_users: bool = False
 ) -> None:
-    """Extract schools from loaded data, create neighbor relationships, and grant admin access.
+    """Top up neighbour relationships and grant admin access (never creates schools).
 
-    This command:
-    1. Extracts all unique schools from the loaded CSV/Parquet data
-    2. Creates school records in the metadata database (skips existing)
-    3. Creates neighbor relationships (geographical and statistical)
-    4. Grants all admin users access to all schools
-    5. Creates new users for each school (using the capitalized letters of the school as username and password)
+    Create schools with `schools create`. This command:
+    1. Creates neighbor relationships (geographical and statistical)
+    2. Grants all admin users access to all schools
+    3. Optionally creates a user per school (capitalized letters of the name as username)
     """
-    df = _load_df_or_exit()
-
     click.echo("Starting school synchronization...")
     with SessionLocal() as db:
-        try:
-            schools = sync_schools(db, df, min_geographical, min_statistical)
-        except ValueError as e:
-            click.echo(f"Error: {e}", err=True)
-            sys.exit(1)
-        click.echo(f"Found {len(schools)} unique schools in data")
+        schools = sync_schools(db, min_geographical, min_statistical)
+        click.echo(f"Synchronized {len(schools)} schools")
         for school in schools:
             click.echo(f"  - {school.name}")
 
@@ -393,7 +378,7 @@ def _load_df_or_exit():
 
     df = counts_store.get_counts_store().ensure_loaded()
     if df.empty:
-        click.echo("Error: No data loaded. Cannot extract schools.", err=True)
+        click.echo("Error: No data loaded. Cannot seed schools.", err=True)
         sys.exit(1)
     return df
 

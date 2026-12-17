@@ -102,8 +102,8 @@ services:
         # Wipe + re-seed: School records from the ODK-seeded data (one per
         # distinct raw "school" value, keyed by odk_school_id) plus `admin`.
         glow-api demo reset
-        # Focus School Academy / Neighbouring School are deliberately *not*
-        # linked to any ODK data -- they exercise the "school onboarded in
+        # Focus School Academy / Neighbouring School get generated school IDs that
+        # match no ODK data -- they exercise the "school onboarded in
         # GLOW but not yet connected to ODK" path (empty query results, not
         # an error).
         glow-api schools create "Focus School Academy" || true

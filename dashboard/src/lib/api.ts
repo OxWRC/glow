@@ -692,6 +692,8 @@ export interface School {
   name: string;
   size: string | null;
   category: string | null;
+  /** Generated school ID, read-only; admins give it to the school. */
+  odk_school_id: string | null;
   geographical_neighbor_ids: number[];
   statistical_neighbor_ids: number[];
   query_options?: QueryOptions;
