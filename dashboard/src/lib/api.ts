@@ -833,7 +833,7 @@ export interface StudentIdPrefix {
 export class PrefixError extends Error {
   at = new Date();
   constructor(
-    public kind: "network" | "forbidden" | "server",
+    public kind: "network" | "session" | "forbidden" | "server",
     public status?: number,
   ) {
     super(`prefix-fetch ${status ?? kind}`);
@@ -853,7 +853,11 @@ export async function reserveStudentIdPrefix(
   } catch (e) {
     if (e instanceof ApiError)
       throw new PrefixError(
-        e.status === 401 || e.status === 403 ? "forbidden" : "server",
+        e.status === 401
+          ? "session"
+          : e.status === 403
+            ? "forbidden"
+            : "server",
         e.status,
       );
     // fetch rejects with TypeError when the server cannot be reached

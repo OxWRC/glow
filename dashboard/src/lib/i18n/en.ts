@@ -825,10 +825,19 @@ export const en = {
     addStudent: "Add student",
     generate: "Generate logins",
     generating: "Generating…",
+    startOver: "Start over",
+    startOverTitle: "Clear these logins?",
+    startOverWarning:
+      "The logins on this page will be cleared. Make sure you have saved or printed them first. WRC does not keep a copy and cannot recover them.",
+    startOverConfirm: "Clear logins and start over",
+    startOverCancel: "Cancel, keep logins",
     error: {
       title: "Logins were not generated.",
       network:
         "We couldn't reserve a login batch for your school: the server could not be reached. Check your connection and try again.",
+      session:
+        "We couldn't reserve a login batch for your school: your sign-in has expired or is missing.",
+      signIn: "Sign in again",
       forbidden:
         "We couldn't reserve a login batch for your school: your account is not linked to this school, or is not allowed to generate logins.",
       server:

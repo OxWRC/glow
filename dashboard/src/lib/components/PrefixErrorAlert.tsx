@@ -7,10 +7,12 @@ export function PrefixErrorAlert({
   error,
   onRetry,
   locale = "en",
+  busy = false,
 }: {
   error: PrefixError;
   onRetry: () => void;
   locale?: Locale;
+  busy?: boolean;
 }) {
   const { t } = useMemo(() => createI18n(locale), [locale]);
   const time = error.at.toTimeString().slice(0, 8);
@@ -25,9 +27,17 @@ export function PrefixErrorAlert({
         {t("studentLogins.error.support")}{" "}
         <code>{`prefix-fetch ${error.status ?? "network"} · ${time}`}</code>
       </p>
+      {error.kind === "session" && (
+        <p className="mt-1">
+          <a className="underline" href={`/${locale}/login`}>
+            {t("studentLogins.error.signIn")}
+          </a>
+        </p>
+      )}
       <button
         type="button"
         className="btn-secondary btn-sm mt-2"
+        disabled={busy}
         onClick={onRetry}
       >
         {t("studentLogins.error.retry")}

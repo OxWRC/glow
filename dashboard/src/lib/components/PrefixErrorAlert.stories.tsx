@@ -28,6 +28,17 @@ export const Server: Story = {
   },
 };
 
+export const Session: Story = {
+  args: { error: at(new PrefixError("session", 401)) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByRole("alert")).toHaveTextContent("sign-in has expired");
+    await expect(
+      c.getByRole("link", { name: "Sign in again" }),
+    ).toHaveAttribute("href", "/en/login");
+  },
+};
+
 export const Forbidden: Story = {
   args: { error: at(new PrefixError("forbidden", 403)) },
   play: async ({ canvasElement }) => {

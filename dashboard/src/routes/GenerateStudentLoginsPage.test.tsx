@@ -124,6 +124,37 @@ describe("GenerateStudentLoginsPage", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("explains a 401 as an expired sign-in with a link", async () => {
+    server.use(http.post(url, () => new HttpResponse(null, { status: 401 })));
+    setup();
+    await addThree();
+    await userEvent.click(generate());
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /sign-in has expired/,
+    );
+    expect(
+      screen.getByRole("link", { name: "Sign in again" }).getAttribute("href"),
+    ).toBe("/en/login");
+  });
+
+  it("disables Try again while a request is in flight", async () => {
+    server.use(http.post(url, () => new HttpResponse(null, { status: 503 })));
+    setup();
+    await addThree();
+    await userEvent.click(generate());
+    await screen.findByRole("alert");
+    server.use(
+      http.post(url, async () => {
+        await new Promise((r) => setTimeout(r, 100));
+        return HttpResponse.json(created.response, { status: created.status });
+      }),
+    );
+    const retry = screen.getByRole("button", { name: "Try again" });
+    await userEvent.click(retry);
+    expect((retry as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("list", { name: "Student logins" });
+  });
+
   it("explains a 403 as not linked", async () => {
     server.use(
       http.post(url, () =>
@@ -146,6 +177,45 @@ describe("GenerateStudentLoginsPage", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/could not be reached/);
     expect(alert.textContent).toMatch(/prefix-fetch network/);
+  });
+
+  it("hides the form once generated; Start over needs confirmation", async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute("open");
+    };
+    server.use(ok);
+    setup();
+    await addThree();
+    await userEvent.click(generate());
+    await screen.findByRole("list", { name: "Student logins" });
+    expect(
+      screen.queryByRole("button", { name: "Generate logins" }),
+    ).toBeNull();
+    const idsOf = () =>
+      within(screen.getByRole("list", { name: "Student logins" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    const before = idsOf();
+
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/cannot recover/);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel, keep logins" }),
+    );
+    expect(idsOf()).toEqual(before);
+
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Clear logins and start over" }),
+    );
+    expect(generate()).toBeTruthy();
+    expect(
+      screen.getAllByRole("textbox", { name: /Student name/ }),
+    ).toHaveLength(3);
+    expect(posts).toHaveLength(1);
   });
 
   it("shows admins no form", () => {
