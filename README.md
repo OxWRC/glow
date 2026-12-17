@@ -110,6 +110,9 @@ This keeps ODK Central isolated from the dashboard while still allowing API-medi
 |---|---|---|---|
 | `GET` | `/health` | — | Health check |
 | `GET` | `/schools` | User | List schools with query options |
+| `POST` | `/schools/{id}/student-id-prefixes` | School user | Reserve the next student ID prefix for a school (admins and API keys are refused) |
+| `GET` | `/surveys?school=` | — | Public survey links for a school ID |
+| `GET` | `/admin/unknown-schools` | Admin | Submissions dropped because their school is unknown |
 | `POST` | `/query` | User | Execute query with blanket suppression |
 | `GET` | `/admin/users` | Admin | List users |
 | `POST` | `/admin/users` | Admin | Create user |
@@ -148,6 +151,14 @@ glow-api users update alice@example.org --schools "Greenwood" --admin
 
 # Delete a user
 glow-api users delete alice@example.org
+
+# Create a school (the API generates its school ID); list schools
+glow-api schools create "Greenwood" --size medium --category academy
+glow-api schools list
+
+# Top up neighbour links and grant admins access to all schools
+# (never creates schools; --create-users adds a login user per school)
+glow-api schools sync
 
 # Validate configuration (OIDC, vintages dir, etc.)
 glow-api config check
