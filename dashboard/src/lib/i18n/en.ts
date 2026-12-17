@@ -877,6 +877,8 @@ export const en = {
       session:
         "We couldn't reserve a login batch for your school: your sign-in has expired or is missing.",
       signIn: "Sign in again",
+      signInFirst:
+        "Signing in again clears this page, so copy your student names somewhere safe first.",
       forbidden:
         "We couldn't reserve a login batch for your school: your account is not linked to this school, or is not allowed to generate logins.",
       server:

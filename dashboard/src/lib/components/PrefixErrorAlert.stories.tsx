@@ -33,6 +33,11 @@ export const Session: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getByRole("alert")).toHaveTextContent("sign-in has expired");
+    // AuthContext does not pick up a sign-in from another tab, so signing in
+    // means leaving this page: the alert must say to copy the names first.
+    await expect(c.getByRole("alert")).toHaveTextContent(
+      "Signing in again clears this page, so copy your student names somewhere safe first.",
+    );
     await expect(
       c.getByRole("link", { name: "Sign in again" }),
     ).toHaveAttribute("href", "/en/login");

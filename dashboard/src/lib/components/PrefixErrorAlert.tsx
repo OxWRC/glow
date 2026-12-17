@@ -29,6 +29,9 @@ export function PrefixErrorAlert({
       </p>
       {error.kind === "session" && (
         <p className="mt-1">
+          {/* Same tab: AuthContext reads the token once, so a sign-in in
+              another tab would not reach this page's Try again. */}
+          {t("studentLogins.error.signInFirst")}{" "}
           <a className="underline" href={`/${locale}/login`}>
             {t("studentLogins.error.signIn")}
           </a>
