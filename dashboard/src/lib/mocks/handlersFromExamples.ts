@@ -24,6 +24,7 @@ export interface ApiResponseConfig {
   "GET /query"?: string;
   "POST /api/query"?: string;
   "POST /demo/reset"?: string;
+  "POST /schools/{school_id}/student-id-prefixes"?: string;
 }
 
 /**
@@ -145,6 +146,20 @@ export function createHandlersFromExamples(
         : new HttpResponse(null, { status: 204 }),
     ),
   );
+
+  const prefixExample = getExample(
+    config["POST /schools/{school_id}/student-id-prefixes"] ||
+      "schools.student-id-prefixes.created",
+  );
+  if (prefixExample) {
+    handlers.push(
+      http.post(`${API_BASE}/schools/:schoolId/student-id-prefixes`, () =>
+        HttpResponse.json(prefixExample.response, {
+          status: prefixExample.status,
+        }),
+      ),
+    );
+  }
 
   // Query handler (GET /query)
   const getQueryExampleId = config["GET /query"];

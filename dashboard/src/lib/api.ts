@@ -821,3 +821,43 @@ export async function queryPeriodBased(
 
   return apiFetch<NewQueryResponse>(`/query${queryString}`, options);
 }
+
+// ─── Student logins ──────────────────────────────────────────────────────────
+
+export interface StudentIdPrefix {
+  prefix: string;
+  odk_school_id: string;
+}
+
+/** Why reserving a student ID prefix failed; `at` feeds the support code. */
+export class PrefixError extends Error {
+  at = new Date();
+  constructor(
+    public kind: "network" | "forbidden" | "server",
+    public status?: number,
+  ) {
+    super(`prefix-fetch ${status ?? kind}`);
+    this.name = "PrefixError";
+  }
+}
+
+export async function reserveStudentIdPrefix(
+  schoolId: number,
+  token: string,
+): Promise<StudentIdPrefix> {
+  try {
+    return await apiFetch<StudentIdPrefix>(
+      `/schools/${schoolId}/student-id-prefixes`,
+      { method: "POST", headers: authHeaders(token) },
+    );
+  } catch (e) {
+    if (e instanceof ApiError)
+      throw new PrefixError(
+        e.status === 401 || e.status === 403 ? "forbidden" : "server",
+        e.status,
+      );
+    // fetch rejects with TypeError when the server cannot be reached
+    if (e instanceof TypeError) throw new PrefixError("network");
+    throw new PrefixError("server");
+  }
+}

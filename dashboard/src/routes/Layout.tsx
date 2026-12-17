@@ -79,6 +79,11 @@ export function Layout() {
 
   const banner = DEMO_MODE ? <DemoBanner locale={locale} /> : null;
 
+  const canGenerate =
+    identity?.kind === "authenticated" &&
+    !identity.is_admin &&
+    identity.schools.length > 0;
+
   const isLogin = location.pathname.endsWith("/login");
 
   const displayName =
@@ -122,6 +127,14 @@ export function Layout() {
                     }`}
                   >
                     {i18n.t("nav.admin")}
+                  </a>
+                )}
+                {canGenerate && (
+                  <a
+                    href={`/${locale}/generate-student-logins`}
+                    className="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  >
+                    {i18n.t("nav.generateStudentLogins")}
                   </a>
                 )}
                 {DEMO_MODE && (
@@ -248,6 +261,15 @@ export function Layout() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {i18n.t("nav.admin")}
+              </a>
+            )}
+            {canGenerate && (
+              <a
+                href={`/${locale}/generate-student-logins`}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {i18n.t("nav.generateStudentLogins")}
               </a>
             )}
             {DEMO_MODE && (
