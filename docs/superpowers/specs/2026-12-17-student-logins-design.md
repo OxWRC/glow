@@ -49,7 +49,7 @@ Alphabet: `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ` (36 characters). IDs are upperc
 
 - `prefix`: n characters, unique per school. It runs `0`..`Z`, then `00`..`ZZ`, then `000`.., always taking the next unused value for that school. n starts at 1, so the first 36 runs give 6-character IDs and later runs give 7 or more.
 - `body`: 4 random characters, drawn with `crypto.getRandomValues` and rejection sampling (no modulo bias). Unique within one generation run: redraw on collision.
-- `check`: 1 character, ISO 7064 MOD 37,36 (hybrid system). It catches all single-character substitutions and all adjacent transpositions, and the check character is itself in the alphabet.
+- `check`: 1 character, ISO 7064 MOD 37,36 (hybrid system). It catches all single-character substitutions and almost all adjacent transpositions (about 0.1–0.2% slip through, a property of the hybrid system), and the check character is itself in the alphabet.
 
 Lookalike characters (0/O, 1/I/L) stay in the alphabet, because the check digit needs all 36. Legibility comes from the font instead: IDs render in **Atkinson Hyperlegible Mono** (OFL), bundled with the dashboard and not loaded from a CDN. The printout footer shows the full alphabet in that font for reference.
 
