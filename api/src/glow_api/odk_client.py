@@ -1,5 +1,6 @@
 """ODK Central client for fetching multi-form submissions and metadata."""
 
+import json
 import logging
 import os
 from datetime import datetime, timezone
@@ -124,15 +125,26 @@ class ODKClient:
     def get_public_form_link(self, form_id: str) -> tuple[str, str]:
         """Return (title, URL) of the shared student link for a form.
 
-        Reuses the first live "GLOW students" public link, else creates one.
-        Cached per form for the process lifetime.
+        Reads glowctl's links file first (re-read every call, so updates
+        apply live): public links need Project Manager, which the API's ODK
+        account lacks in production. Otherwise reuses the first live
+        "GLOW students" public link, else creates one, cached per form for
+        the process lifetime.
         shortcut: a revoked link stays cached until restart, add a TTL if
         operators revoke links.
         """
+        path = settings.ODK_PUBLIC_LINKS_FILE
+        if path and os.path.exists(path):
+            with open(path) as f:
+                entry = json.load(f).get(form_id)
+            if entry:
+                return entry["title"], entry["url"]
         if form_id in self._public_links:
             return self._public_links[form_id]
         form_url = f"{self.base_url}/v1/projects/{self.project_id}/forms/{form_id}"
         form = self.get(form_url).json()
+        if not form.get("enketoId"):
+            raise RuntimeError(f"Form {form_id} is not registered with Enketo yet")
         links = self.get(f"{form_url}/public-links").json()
         link = (
             next(

@@ -47,7 +47,7 @@ type Options struct {
 // creates them root-owned. Names match the compose bind mounts.
 var StateDirs = []string{"glow-postgres", "odk-postgres", "odk-secrets", "odk-transfer",
 	"odk-enketo-redis-main", "odk-enketo-redis-cache", "vintages", "caddy-data", "backup-status",
-	"odk-nginx-dh", "odk-nginx-letsencrypt", "odk-nginx-selfsign"}
+	"odk-nginx-dh", "odk-nginx-letsencrypt", "odk-nginx-selfsign", odk.PublicLinksDir}
 
 // EnsureStateDirs creates StateDirs (and certs unless GLOW_TLS_MODE=files)
 // under GLOW_STATE_DIR; install, update and restore all call it.
@@ -306,14 +306,20 @@ func Run(ctx context.Context, o Options) (err error) {
 	}
 	uploaded, err := odk.SyncForms(ctx, c, tok, odk.RequiredProjectID, filepath.Join(o.ReleaseDir, "odk-forms"),
 		filepath.Join(cfg.StateDir, "odk-forms-state.json"), o.Out)
+	if err == nil {
+		if len(uploaded) == 0 {
+			step("forms unchanged")
+		} else {
+			step("published forms: " + strings.Join(uploaded, ", "))
+		}
+		step("ensuring student survey links")
+		publicURL, surveyForms := state.ODKPublic(cfg)
+		err = odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms, publicURL,
+			filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), wait(2*time.Second), o.Out)
+	}
 	c.Logout(context.WithoutCancel(ctx), tok) //nolint:errcheck // best effort
 	if err != nil {
 		return err
-	}
-	if len(uploaded) == 0 {
-		step("forms unchanged")
-	} else {
-		step("published forms: " + strings.Join(uploaded, ", "))
 	}
 
 	if cfg.Demo {

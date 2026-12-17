@@ -275,3 +275,55 @@ def test_public_link_url_strips_trailing_slash(client, monkeypatch):
     monkeypatch.setattr(settings, "ODK_PUBLIC_URL", "https://odk.example.org/")
     _link_client(client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}])
     assert client.get_public_form_link("f1")[1] == "https://odk.example.org/-/EID?st=T"
+
+
+def test_public_link_read_from_glowctl_file_first(client, monkeypatch, tmp_path):
+    """glowctl writes the links with the ODK admin token; the API's own
+    account (Project Viewer) cannot list or create public links."""
+    from glow_api.settings import settings
+
+    links = tmp_path / "links.json"
+    links.write_text(
+        '{"f1": {"title": "From file", "url": "https://odk.example.org/-/E?st=F"}}'
+    )
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(links))
+
+    def no_odk(*a, **kw):
+        raise AssertionError("ODK must not be called when the file has the form")
+
+    monkeypatch.setattr(client, "get", no_odk)
+    monkeypatch.setattr(client, "post", no_odk)
+    assert client.get_public_form_link("f1") == (
+        "From file",
+        "https://odk.example.org/-/E?st=F",
+    )
+    # Rewritten by a later glowctl run: read again, not cached.
+    links.write_text('{"f1": {"title": "New", "url": "u2"}}')
+    assert client.get_public_form_link("f1") == ("New", "u2")
+
+
+def test_public_link_falls_back_to_live_lookup(client, monkeypatch, tmp_path):
+    from glow_api.settings import settings
+
+    # Configured but absent (dev compose), then present without this form.
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(tmp_path / "no.json"))
+    _link_client(client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}])
+    assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
+    other = tmp_path / "links.json"
+    other.write_text('{"f2": {"title": "x", "url": "y"}}')
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(other))
+    client._public_links.clear()
+    assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
+
+
+def test_public_link_refuses_form_without_enketo_id(client, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(
+        client,
+        "get",
+        lambda url, **kw: FakeResponse(payload={"name": "x", "enketoId": None}),
+    )
+    with pytest.raises(RuntimeError, match="Enketo"):
+        client.get_public_form_link("f1")
+    assert "f1" not in client._public_links

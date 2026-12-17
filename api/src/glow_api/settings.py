@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     ODK_DEMOGRAPHICS_FORM_ID: str = "demographics_questionnaire"
     # Browser-facing ODK origin, for the public survey links students open
     ODK_PUBLIC_URL: str = "http://localhost:8080"
+    # JSON {form_id: {title, url}} written by glowctl with the ODK admin token;
+    # forms missing from it (or no file, as in dev) fall back to a live lookup
+    ODK_PUBLIC_LINKS_FILE: str = ""
     # Forms offered to students on /surveys, in display order
     # NoDecode: let parse_list split a comma-separated env value, not JSON-decode it
     SURVEY_FORM_IDS: Annotated[List[str], NoDecode] = [
