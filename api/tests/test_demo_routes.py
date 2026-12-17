@@ -28,9 +28,9 @@ def test_demo_reset_invalidates_existing_tokens(auth_client):
 
 
 def test_demo_reset_restores_schools(auth_client, db_session):
-    before = {s.name for s in list_schools(db_session)}
+    before = {s.odk_school_id for s in list_schools(db_session)}
     assert auth_client.post("/demo/reset").status_code == 204
-    assert {s.name for s in list_schools(db_session)} == before
+    assert {s.odk_school_id for s in list_schools(db_session)} == before
 
 
 def test_demo_reset_503_when_data_not_loaded(auth_client_empty_data, sample_schools):

@@ -113,14 +113,14 @@ def sample_schools(db_session):
         name="Focus School Academy",
         size="medium",
         category="comprehensive",
-        odk_school_id="Focus School Academy",
+        odk_school_id="FOCUS SCHOOL ACADEMY",
     )
     beta = create_school(
         db_session,
         name="Neighbouring School",
         size="large",
         category="academy",
-        odk_school_id="Neighbouring School",
+        odk_school_id="NEIGHBOURING SCHOOL",
     )
     return {"Focus School Academy": alpha, "Neighbouring School": beta}
 

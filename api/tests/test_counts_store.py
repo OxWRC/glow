@@ -41,7 +41,7 @@ def test_refresh_keeps_uid_school_and_period_only():
 
     frame = store.frame()
     assert sorted(frame.columns) == ["period_id", "school", "uid"]
-    assert list(frame["uid"]) == ["S1", "S2"]
+    assert list(frame["uid"]) == ["FOCUS:S1", "FOCUS:S2"]
     assert set(frame["period_id"]) == {"2024-2025"}
 
 
@@ -56,7 +56,7 @@ def test_refresh_combines_forms():
 
     store.refresh()
 
-    assert sorted(store.frame()["uid"]) == ["S1", "S1", "S2"]
+    assert sorted(store.frame()["uid"]) == ["FOCUS:S1", "FOCUS:S1", "FOCUS:S2"]
 
 
 def test_refresh_reuses_previous_rows_for_unchanged_forms():
@@ -74,7 +74,7 @@ def test_refresh_reuses_previous_rows_for_unchanged_forms():
     client.response_etags["phq9"] = "p2"
     store.refresh()
 
-    assert sorted(store.frame()["uid"]) == ["S1", "S2", "S3"]
+    assert sorted(store.frame()["uid"]) == ["FOCUS:S1", "FOCUS:S2", "FOCUS:S3"]
     assert client.last_etags == {"bewell": "b1", "phq9": "p1"}
 
 
@@ -89,7 +89,7 @@ def test_refresh_failure_keeps_previous_counts():
     client.fetch_submissions = boom
     store.refresh()
 
-    assert list(store.frame()["uid"]) == ["S1"]
+    assert list(store.frame()["uid"]) == ["FOCUS:S1"]
 
 
 def test_frame_is_empty_with_expected_columns_before_first_refresh():
@@ -172,8 +172,8 @@ def test_refresh_through_real_client_with_narrow_system_payload(monkeypatch):
     store.refresh()
 
     frame = store.frame()
-    assert list(frame["uid"]) == ["S1"]
-    assert list(frame["school"]) == ["Focus"]
+    assert list(frame["uid"]) == ["FOCUS:S1"]
+    assert list(frame["school"]) == ["FOCUS"]
     # 00:30 BST on 1 September: the new academic year, not the old one.
     assert list(frame["period_id"]) == ["2025-2026"]
 
@@ -188,7 +188,7 @@ def test_refresh_writes_cache_that_a_fresh_store_loads(tmp_path):
     store = CountsStore(odk_client=offline, refresh_hours=0, cache_path=cache_path)
     frame = store.ensure_loaded()
 
-    assert sorted(frame["uid"]) == ["S1", "S2"]
+    assert sorted(frame["uid"]) == ["FOCUS:S1", "FOCUS:S2"]
     assert offline.fetch_count == 0
 
 
@@ -200,7 +200,7 @@ def test_ensure_loaded_fetches_when_there_is_no_cache(tmp_path):
 
     frame = store.ensure_loaded()
 
-    assert list(frame["uid"]) == ["S1"]
+    assert list(frame["uid"]) == ["FOCUS:S1"]
     assert client.fetch_count == 1
 
 
@@ -219,7 +219,7 @@ def test_failed_refresh_leaves_cache_untouched(tmp_path):
     reloaded = CountsStore(
         odk_client=MockODKClient(), refresh_hours=0, cache_path=cache_path
     )
-    assert list(reloaded.ensure_loaded()["uid"]) == ["S1"]
+    assert list(reloaded.ensure_loaded()["uid"]) == ["FOCUS:S1"]
 
 
 def test_startup_serves_cached_counts_before_first_poll(tmp_path, monkeypatch):
@@ -234,4 +234,4 @@ def test_startup_serves_cached_counts_before_first_poll(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "refresh", lambda: None)
     store.startup()
 
-    assert list(store.frame()["uid"]) == ["S1"]
+    assert list(store.frame()["uid"]) == ["FOCUS:S1"]

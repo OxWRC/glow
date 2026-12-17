@@ -107,8 +107,8 @@ def test_schools_sync_extracts_creates_and_grants_access(
 
     assert result.exit_code == 0, f"Command failed: {result.output}"
     assert "School synchronization completed successfully!" in result.output
-    assert "Focus School Academy" in result.output
-    assert "Neighbouring School" in result.output
+    assert "FOCUS SCHOOL ACADEMY" in result.output
+    assert "NEIGHBOURING SCHOOL" in result.output
 
     # Verify schools were created
     with Session() as session:
@@ -117,8 +117,8 @@ def test_schools_sync_extracts_creates_and_grants_access(
         schools = list_schools(session)
         assert len(schools) == 2
         school_names = {s.name for s in schools}
-        assert "Focus School Academy" in school_names
-        assert "Neighbouring School" in school_names
+        assert "FOCUS SCHOOL ACADEMY" in school_names
+        assert "NEIGHBOURING SCHOOL" in school_names
 
         # Verify each school has neighbors
         for school in schools:
