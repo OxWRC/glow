@@ -170,3 +170,15 @@ The landing page keeps IDs in the URL fragment, so the dashboard host never rece
 ## Left to the builder
 
 Endpoint path and response shape details, school ID length, maximum unrolled length in the XPath check, card count per page, QR library (prefer a small existing one), exact help-text wording (it must cover every point above), component structure.
+
+## Addendum (2026-12-17, after final review)
+
+Decisions taken by the product owner after the first build:
+
+- **School IDs are 4 characters: 3 random + 1 check.** Student IDs are at least 6, so the two can never be confused (a swapped field fails ODK's length check rather than landing as an unknown school). 46,656 possible school IDs is ample.
+- **Prefixes are capped** so a student ID never exceeds the ODK maximum of 9 characters (prefix at most 4). Reserving past the cap fails cleanly.
+- **`/surveys` lists every configured survey**, always. A survey whose link can't be produced right now shows "This link is currently unavailable" with a retry, instead of being hidden or failing the whole page.
+- **Links load per survey, asynchronously.** The survey list comes back immediately (form IDs and best-known titles, no ODK call). The page then asks the API for each survey's link separately, so a slow or not-yet-ready form doesn't hold up the others. Successful links are cached; failures are cached briefly so a broken form isn't re-queried on every view.
+- *(My call, keeps the API's ODK account at Project Viewer.)* glowctl creates the "GLOW students" public link tokens with the admin account at form sync, without waiting for Enketo, and records `{title, token}` per form. The API assembles each URL on demand from the form's `enketoId` (readable by a Viewer). Install no longer polls Enketo.
+- The link endpoint also takes the school ID and refuses unknown schools, so links are no easier to obtain than before.
+- Demo seeding creates only the planned demo schools; submissions with any other school code are dropped like any unknown school.
