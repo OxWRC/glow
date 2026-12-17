@@ -1,3 +1,5 @@
+import re
+
 from glow_api import check_digit, database
 
 
@@ -7,27 +9,27 @@ def test_create_school_generates_valid_unique_id(db_session):
         for i in range(50)
     ]
     assert len(set(ids)) == 50
-    assert all(len(i) == 6 and check_digit.is_valid(i) for i in ids)
+    assert all(re.fullmatch(r"[0-9A-Z]{4}", i) and check_digit.is_valid(i) for i in ids)
 
 
 def test_create_school_retries_on_collision(db_session, monkeypatch):
     first = database.create_school(db_session, name="First")
-    codes = iter([first.odk_school_id, "ABCDE" + check_digit.check_char("ABCDE")])
+    codes = iter([first.odk_school_id, "ABC" + check_digit.check_char("ABC")])
     monkeypatch.setattr(check_digit, "random_code", lambda n, rng=None: next(codes))
 
     second = database.create_school(db_session, name="Second")
 
-    assert second.odk_school_id == "ABCDE" + check_digit.check_char("ABCDE")
+    assert second.odk_school_id == "ABC" + check_digit.check_char("ABC")
 
 
 def test_create_demo_school_keeps_given_id(db_session):
     school = database.create_demo_school(
         db_session,
         name="Demo",
-        odk_school_id="ABCDE" + check_digit.check_char("ABCDE"),
+        odk_school_id="ABC" + check_digit.check_char("ABC"),
         commit=True,
     )
-    assert school.odk_school_id.startswith("ABCDE")
+    assert school.odk_school_id.startswith("ABC")
 
 
 def test_sync_schools_does_not_create_schools(db_session):

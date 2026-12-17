@@ -262,6 +262,13 @@ def _count_prefixes(db: Session, school_id: int) -> int:
     )
 
 
+MAX_PREFIX_LEN = 4  # student ID max 9 = prefix + 4 random + 1 check
+
+
+class PrefixesExhausted(Exception):
+    pass
+
+
 def reserve_student_id_prefix(db: Session, school: School, user_id: int) -> str:
     """Reserve the school's next unused prefix. A concurrent reservation of the
     same prefix hits the unique constraint; retry with a fresh count."""
@@ -270,6 +277,8 @@ def reserve_student_id_prefix(db: Session, school: School, user_id: int) -> str:
         # shortcut: index = row count assumes prefix rows are never deleted
         # (except by school cascade); use max index + 1 if a deletion path is added.
         prefix = check_digit.prefix_for_index(_count_prefixes(db, school.id))
+        if len(prefix) > MAX_PREFIX_LEN:
+            raise PrefixesExhausted(school.id)
         db.add(StudentIdPrefix(school_id=school.id, prefix=prefix, created_by=user_id))
         try:
             db.commit()
@@ -289,7 +298,7 @@ def create_school(
 ) -> School:
     """Create a school with a generated, unique odk_school_id."""
     while True:
-        code = check_digit.random_code(5)
+        code = check_digit.random_code(3)
         if get_school_by_odk_school_id(db, code) is None:
             break
     return create_demo_school(

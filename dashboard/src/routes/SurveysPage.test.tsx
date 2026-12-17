@@ -28,7 +28,7 @@ vi.mock("../runtimeConfig", () => ({
 import { SurveysPage, parseSurveyFragment, withPrefill } from "./SurveysPage";
 
 const withCheck = (p: string) => p + checkChar(p);
-const SCHOOL = withCheck("AB12C");
+const SCHOOL = withCheck("AB1");
 const UID = withCheck("7K3M9");
 const list = getExample("surveys.list")!;
 const unknown = getExample("surveys.unknown-school")!;
@@ -113,8 +113,10 @@ describe("SurveysPage", () => {
   });
 
   it.each([
+    ["a 3-character school ID", withCheck("AB"), UID, "School ID"],
     ["a 5-character school ID", withCheck("AB12"), UID, "School ID"],
-    ["a 7-character school ID", withCheck("AB12CD"), UID, "School ID"],
+    ["a 6-character school ID", UID, UID, "School ID"],
+    ["a school ID and student ID swapped", UID, SCHOOL, "School ID"],
     ["a 5-character student ID", SCHOOL, withCheck("7K3M"), "Student ID"],
     ["a 10-character student ID", SCHOOL, withCheck("7K3M9ABCD"), "Student ID"],
   ])("rejects %s that ODK would refuse", (_, school, uid, name) => {

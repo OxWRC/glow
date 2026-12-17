@@ -91,10 +91,10 @@ def test_seed_demo_names_schools_from_demo_list(db_session):
     odk_school_id stays the data's own code."""
     import pandas as pd
 
-    df = pd.DataFrame({"school": ["IDBGF7", "BEULATON STUDIO SCHOOL", "ZZZZZ1"]})
+    df = pd.DataFrame({"school": ["IDBZ", "BEULATON STUDIO SCHOOL", "ZZZZZ1"]})
     seed_demo(db_session, df)
     assert {(s.odk_school_id, s.name) for s in list_schools(db_session)} == {
-        ("IDBGF7", "Beahanberg High School"),
+        ("IDBZ", "Beahanberg High School"),
         # the current seed dump still carries uppercased names
         ("BEULATON STUDIO SCHOOL", "Beulaton Studio School"),
         ("ZZZZZ1", "ZZZZZ1"),  # not in the demo plan: keeps its code

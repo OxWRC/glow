@@ -38,8 +38,8 @@ export const Populated: Story = {
     await expect(
       canvas.getByRole("columnheader", { name: "Submissions" }),
     ).toBeVisible();
-    const row = canvas.getByRole("row", { name: /K7Q2M9/ });
-    await expect(within(row).getByText("K7Q2M9")).toHaveAttribute("lang", "en");
+    const row = canvas.getByRole("row", { name: /K7QH/ });
+    await expect(within(row).getByText("K7QH")).toHaveAttribute("lang", "en");
     await expect(within(row).getByRole("cell", { name: "11" })).toBeVisible();
     await expect(
       canvas.getByRole("row", { name: /\(blank\) 3/ }),

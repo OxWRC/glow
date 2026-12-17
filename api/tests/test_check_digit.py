@@ -66,8 +66,8 @@ def test_prefix_for_index_sequence():
 
 
 def test_random_code_shape():
-    code = random_code(5)
-    assert len(code) == 6
+    code = random_code(3)
+    assert len(code) == 4
     assert set(code) <= set(ALPHABET)
     assert is_valid(code)
 

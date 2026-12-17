@@ -285,7 +285,7 @@ export const contractExamplesData = [
       total: 14,
       schools: [
         {
-          odk_school_id: "K7Q2M9",
+          odk_school_id: "K7QH",
           count: 11,
         },
         {
@@ -1135,7 +1135,19 @@ export const contractExamplesData = [
     request: null,
     response: {
       prefix: "0",
-      odk_school_id: "K7M2QX",
+      odk_school_id: "K7MP",
+    },
+  },
+  {
+    id: "schools.student-id-prefixes.exhausted",
+    method: "POST",
+    path: "/schools/{school_id}/student-id-prefixes",
+    status: 409,
+    request_model: null,
+    response_model: "ErrorDetailResponse",
+    request: null,
+    response: {
+      detail: "prefixes_exhausted",
     },
   },
   {
@@ -1284,7 +1296,7 @@ export const contractExamplesData = [
     response_model: "SurveyLinksResponse",
     request: null,
     response: {
-      school: "K7M2QX",
+      school: "K7MP",
       surveys: [
         {
           form_id: "demographics_questionnaire",

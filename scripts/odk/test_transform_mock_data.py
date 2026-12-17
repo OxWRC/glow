@@ -13,7 +13,7 @@ def test_transformed_ids_valid():
     schools, uids = make_id_maps(SCHOOLS, UIDS)
     assert len(set(schools.values())) == len(SCHOOLS)
     for s in SCHOOLS:
-        assert len(schools[s]) == 6 and is_valid(schools[s])
+        assert len(schools[s]) == 4 and is_valid(schools[s])
         out = [uids[(s, u)] for u in UIDS[s]]
         assert all(is_valid(x) for x in out)
         assert len(set(out)) == len(out)

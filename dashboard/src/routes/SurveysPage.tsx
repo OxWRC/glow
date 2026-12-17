@@ -24,7 +24,7 @@ export function withPrefill(url: string, school: string, uid: string): string {
 }
 
 /** Check character plus the lengths the ODK forms enforce. */
-const ID_LENGTHS = { school: [6, 6], uid: [6, 9] } as const;
+const ID_LENGTHS = { school: [4, 4], uid: [6, 9] } as const;
 function idOk(v: string, name: keyof typeof ID_LENGTHS): boolean {
   const [min, max] = ID_LENGTHS[name];
   return v.length >= min && v.length <= max && isValid(v);

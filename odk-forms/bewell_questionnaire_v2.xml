@@ -20,8 +20,6 @@
           <school_p2/>
           <school_p3/>
           <school_p4/>
-          <school_p5/>
-          <school_p6/>
           <bw_migration_1/>
           <bw_migration_2/>
           <bw_migration_3/>
@@ -253,13 +251,11 @@
       <bind nodeset="/data/uid_p7" type="string" calculate="if(string-length(/data/uid) >= 7, ((/data/uid_p6 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/uid, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 7, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/uid_p6)"/>
       <bind nodeset="/data/uid_p8" type="string" calculate="if(string-length(/data/uid) >= 8, ((/data/uid_p7 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/uid, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 8, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/uid_p7)"/>
       <bind nodeset="/data/uid_p9" type="string" calculate="if(string-length(/data/uid) >= 9, ((/data/uid_p8 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/uid, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 9, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/uid_p8)"/>
-      <bind nodeset="/data/school" type="string" required="true()" constraint="regex(., '^[0-9A-Za-z]{6,6}$') and /data/school_p6 = 2" jr:constraintMsg="That school ID doesn't look right. Check it with your teacher."/>
+      <bind nodeset="/data/school" type="string" required="true()" constraint="regex(., '^[0-9A-Za-z]{4,4}$') and /data/school_p4 = 2" jr:constraintMsg="That school ID doesn't look right. Check it with your teacher."/>
       <bind nodeset="/data/school_p1" type="string" calculate="if(string-length(/data/school) >= 1, ((36 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 1, 1))) - 1) mod 36 + 1) * 2 mod 37, 36)"/>
       <bind nodeset="/data/school_p2" type="string" calculate="if(string-length(/data/school) >= 2, ((/data/school_p1 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 2, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/school_p1)"/>
       <bind nodeset="/data/school_p3" type="string" calculate="if(string-length(/data/school) >= 3, ((/data/school_p2 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 3, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/school_p2)"/>
       <bind nodeset="/data/school_p4" type="string" calculate="if(string-length(/data/school) >= 4, ((/data/school_p3 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 4, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/school_p3)"/>
-      <bind nodeset="/data/school_p5" type="string" calculate="if(string-length(/data/school) >= 5, ((/data/school_p4 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 5, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/school_p4)"/>
-      <bind nodeset="/data/school_p6" type="string" calculate="if(string-length(/data/school) >= 6, ((/data/school_p5 + string-length(substring-before('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', substring(translate(/data/school, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 6, 1))) - 1) mod 36 + 1) * 2 mod 37, /data/school_p5)"/>
       <bind nodeset="/data/bw_migration_1" type="int" constraint=". &gt;= 0 and . &lt;= 5" required="false()"/>
       <bind nodeset="/data/bw_migration_2" type="int" constraint=". &gt;= 0 and . &lt;= 5" required="false()"/>
       <bind nodeset="/data/bw_migration_3" type="int" constraint=". &gt;= 0 and . &lt;= 5" required="false()"/>

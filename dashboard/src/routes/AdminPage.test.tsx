@@ -55,10 +55,10 @@ async function openCreateForm() {
 describe("AdminPage create user", () => {
   it("shows each school's generated ID", async () => {
     api.listSchools.mockResolvedValueOnce([
-      { id: 1, name: "Alpha", odk_school_id: "ABCDE0" },
+      { id: 1, name: "Alpha", odk_school_id: "ABC5" },
     ]);
     await openCreateForm();
-    const id = await screen.findByText("ABCDE0");
+    const id = await screen.findByText("ABC5");
     expect(id.closest("[lang]")?.getAttribute("lang")).toBe("en");
     // The ID is not part of the checkbox's accessible name.
     expect(

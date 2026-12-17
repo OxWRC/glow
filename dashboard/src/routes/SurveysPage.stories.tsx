@@ -6,7 +6,7 @@ import { checkChar } from "../lib/studentIds";
 import { SurveysPage } from "./SurveysPage";
 
 const withCheck = (p: string) => p + checkChar(p);
-const SCHOOL = withCheck("K7M2Q");
+const SCHOOL = withCheck("K7M");
 const UID = withCheck("7K3M9");
 
 /** `nextHash` adds a story-only link standing in for the next QR scan. */
@@ -86,7 +86,7 @@ export const Unavailable: Story = {
 };
 
 export const WrongLengthId: Story = {
-  // Valid check character, but ODK wants 6-character school IDs.
+  // Valid check character, but school IDs are 4 characters.
   args: { hash: `#school=${withCheck("K7M2")}&uid=${UID}` },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);

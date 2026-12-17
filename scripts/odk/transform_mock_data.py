@@ -105,7 +105,7 @@ def _code(rng: random.Random, n: int, prefix: str = "") -> str:
 def make_id_maps(
     schools: list[str], uids_by_school: dict[str, list[str]]
 ) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
-    """Deterministic valid school IDs (5+check) and uids (prefix+4+check).
+    """Deterministic valid school IDs (3+check) and uids (prefix+4+check).
 
     Prefixes follow the school's position in `schools`, as the API allocates them.
     """
@@ -113,7 +113,7 @@ def make_id_maps(
     uid_ids: dict[tuple[str, str], str] = {}
     for index, school in enumerate(schools):
         rng = random.Random(stable_int("school_id", school))
-        while (sid := _code(rng, 5)) in school_ids.values():
+        while (sid := _code(rng, 3)) in school_ids.values():
             pass
         school_ids[school] = sid
         prefix = prefix_for_index(index)

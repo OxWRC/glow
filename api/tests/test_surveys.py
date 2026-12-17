@@ -6,7 +6,7 @@ from glow_api.data import get_odk_client
 from glow_api.main import app
 from glow_api.settings import settings
 
-SCHOOL = "K7M2QX"
+SCHOOL = "K7MP"
 
 
 @pytest.fixture()
@@ -67,9 +67,9 @@ def test_unresolvable_form_skipped(client, odk):
 
 
 def test_surveys_ignores_uid_parameter(client, odk):
-    resp = client.get("/surveys", params={"school": SCHOOL, "uid": "K7M2QX0ABCDE"})
+    resp = client.get("/surveys", params={"school": SCHOOL, "uid": "K7MP0ABCDE"})
     assert resp.status_code == 200
-    assert "K7M2QX0ABCDE" not in resp.text
+    assert "K7MP0ABCDE" not in resp.text
 
 
 def test_all_forms_unresolvable_503(client, odk):

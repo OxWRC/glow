@@ -40,6 +40,29 @@ def test_first_prefixes_follow_sequence(auth_client, sample_schools, school_head
     assert resp[0].json()["odk_school_id"] == school.odk_school_id
 
 
+LAST_INDEX = 36 + 36**2 + 36**3 + 36**4 - 1  # "ZZZZ"
+
+
+def test_last_four_character_prefix_is_allowed(
+    db_session, sample_user, sample_schools, monkeypatch
+):
+    monkeypatch.setattr(database, "_count_prefixes", lambda db, sid: LAST_INDEX)
+    prefix = database.reserve_student_id_prefix(
+        db_session, sample_schools[FOCUS], sample_user.id
+    )
+    assert prefix == "ZZZZ"
+
+
+def test_exhausted_prefixes_return_409_and_insert_nothing(
+    auth_client, db_session, sample_schools, school_headers, monkeypatch
+):
+    monkeypatch.setattr(database, "_count_prefixes", lambda db, sid: LAST_INDEX + 1)
+    resp = _reserve(auth_client, sample_schools[FOCUS], school_headers)
+    assert resp.status_code == 409
+    assert resp.json() == {"detail": "prefixes_exhausted"}
+    assert db_session.query(StudentIdPrefix).count() == 0
+
+
 def test_prefixes_independent_per_school(
     auth_client, db_session, sample_user, sample_schools, school_headers
 ):

@@ -7,6 +7,7 @@ from glow_api.database import (
     get_db,
     get_school_by_id,
     list_schools,
+    PrefixesExhausted,
     reserve_student_id_prefix,
 )
 from glow_api.models import (
@@ -86,7 +87,10 @@ def reserve_prefix(
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only school staff can generate student IDs"
         )
-    prefix = reserve_student_id_prefix(db, school, current_user.id)
+    try:
+        prefix = reserve_student_id_prefix(db, school, current_user.id)
+    except PrefixesExhausted:
+        raise HTTPException(status.HTTP_409_CONFLICT, "prefixes_exhausted")
     audit.record(
         db,
         actor=current_user.email or current_user.username,

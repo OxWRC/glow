@@ -269,7 +269,7 @@ def schools_list() -> None:
         return
     for school in all_schools:
         click.echo(
-            f"  [{school.id}] {school.name} (size={school.size}, category={school.category})"
+            f"  [{school.id}] {school.name} (school ID={school.odk_school_id}, size={school.size}, category={school.category})"
         )
 
 

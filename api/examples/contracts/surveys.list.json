@@ -7,7 +7,7 @@
   "response_model": "SurveyLinksResponse",
   "request": null,
   "response": {
-    "school": "K7M2QX",
+    "school": "K7MP",
     "surveys": [
       {
         "form_id": "demographics_questionnaire",
