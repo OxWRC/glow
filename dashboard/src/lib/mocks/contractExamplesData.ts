@@ -1300,6 +1300,18 @@ export const contractExamplesData = [
     },
   },
   {
+    id: "surveys.unavailable",
+    method: "GET",
+    path: "/surveys",
+    status: 503,
+    request_model: null,
+    response_model: "ErrorDetailResponse",
+    request: null,
+    response: {
+      detail: "surveys_unavailable",
+    },
+  },
+  {
     id: "surveys.unknown-school",
     method: "GET",
     path: "/surveys",

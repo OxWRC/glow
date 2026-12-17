@@ -150,7 +150,7 @@ class ODKClient:
         )
         result = (
             form["name"],
-            f"{settings.ODK_PUBLIC_URL}/-/{form['enketoId']}?st={link['token']}",
+            f"{settings.ODK_PUBLIC_URL.rstrip('/')}/-/{form['enketoId']}?st={link['token']}",
         )
         self._public_links[form_id] = result
         return result

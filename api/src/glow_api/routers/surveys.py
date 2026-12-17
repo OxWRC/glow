@@ -34,4 +34,6 @@ def get_surveys(
             logger.exception("Could not resolve survey link for form %s", form_id)
             continue
         surveys.append(SurveyLink(form_id=form_id, title=title, url=url))
+    if settings.SURVEY_FORM_IDS and not surveys:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "surveys_unavailable")
     return SurveyLinksResponse(school=school_id, surveys=surveys)

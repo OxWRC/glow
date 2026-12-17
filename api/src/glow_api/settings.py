@@ -1,7 +1,7 @@
 import json
-from typing import Any, List, Optional
+from typing import Annotated, Any, List, Optional
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from pydantic import field_validator
 
 
@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     # Browser-facing ODK origin, for the public survey links students open
     ODK_PUBLIC_URL: str = "http://localhost:8080"
     # Forms offered to students on /surveys, in display order
-    SURVEY_FORM_IDS: List[str] = [
+    # NoDecode: let parse_list split a comma-separated env value, not JSON-decode it
+    SURVEY_FORM_IDS: Annotated[List[str], NoDecode] = [
         "demographics_questionnaire",
         "bewell_questionnaire",
         "phq9_questionnaire",
@@ -97,7 +98,11 @@ class Settings(BaseSettings):
     )
 
     @field_validator(
-        "DATA_PREFIXES", "DATA_DEMOGRAPHIC_PREFIXES", "CORS_ORIGINS", mode="before"
+        "DATA_PREFIXES",
+        "DATA_DEMOGRAPHIC_PREFIXES",
+        "CORS_ORIGINS",
+        "SURVEY_FORM_IDS",
+        mode="before",
     )
     @classmethod
     def parse_list(cls, v) -> List[str]:

@@ -267,3 +267,11 @@ def test_public_link_created_when_missing_and_reused(client, monkeypatch):
             {"displayName": "GLOW students", "once": False},
         )
     ]
+
+
+def test_public_link_url_strips_trailing_slash(client, monkeypatch):
+    from glow_api.settings import settings
+
+    monkeypatch.setattr(settings, "ODK_PUBLIC_URL", "https://odk.example.org/")
+    _link_client(client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}])
+    assert client.get_public_form_link("f1")[1] == "https://odk.example.org/-/EID?st=T"

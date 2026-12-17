@@ -70,3 +70,17 @@ def test_surveys_ignores_uid_parameter(client, odk):
     resp = client.get("/surveys", params={"school": SCHOOL, "uid": "K7M2QX0ABCDE"})
     assert resp.status_code == 200
     assert "K7M2QX0ABCDE" not in resp.text
+
+
+def test_all_forms_unresolvable_503(client, odk):
+    odk.public_links.clear()
+    resp = client.get("/surveys", params={"school": SCHOOL})
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": "surveys_unavailable"}
+
+
+def test_survey_form_ids_parse_from_comma_env(monkeypatch):
+    from glow_api.settings import Settings
+
+    monkeypatch.setenv("GLOW_SURVEY_FORM_IDS", "a, b")
+    assert Settings().SURVEY_FORM_IDS == ["a", "b"]
