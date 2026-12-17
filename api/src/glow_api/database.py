@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pandas as pd
 from alembic.config import Config
-from sqlalchemy import create_engine, or_
+from sqlalchemy import create_engine, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,6 +19,7 @@ from glow_api import check_digit
 from glow_api.metadata_models import (
     ApiKey,
     School,
+    StudentIdPrefix,
     User,
     school_geographical_neighbors,
     school_statistical_neighbors,
@@ -249,6 +251,29 @@ def get_school_by_odk_school_id(db: Session, odk_school_id: str) -> School | Non
 
 def get_school_by_id(db: Session, school_id: int) -> School | None:
     return db.query(School).filter(School.id == school_id).first()
+
+
+def _count_prefixes(db: Session, school_id: int) -> int:
+    return (
+        db.query(func.count(StudentIdPrefix.id))
+        .filter(StudentIdPrefix.school_id == school_id)
+        .scalar()
+    )
+
+
+def reserve_student_id_prefix(db: Session, school: School, user_id: int) -> str:
+    """Reserve the school's next unused prefix. A concurrent reservation of the
+    same prefix hits the unique constraint; retry with a fresh count."""
+    attempts = 5
+    for attempt in range(attempts):
+        prefix = check_digit.prefix_for_index(_count_prefixes(db, school.id))
+        db.add(StudentIdPrefix(school_id=school.id, prefix=prefix, created_by=user_id))
+        try:
+            db.commit()
+            return prefix
+        except IntegrityError:
+            db.rollback()
+    raise RuntimeError(f"Could not reserve a prefix after {attempts} attempts")
 
 
 def create_school(

@@ -270,6 +270,11 @@ class VintageRead(BaseModel):
     created_by_username: Optional[str] = None
 
 
+class StudentIdPrefixCreated(BaseModel):
+    prefix: str
+    odk_school_id: str
+
+
 class UnknownSchool(BaseModel):
     odk_school_id: str
     count: int

@@ -31,6 +31,7 @@ MODEL_MAP = {
     "UnknownSchoolsResponse": models.UnknownSchoolsResponse,
     "VintageStatus": models.VintageStatus,
     "CountsResponse": models.CountsResponse,
+    "StudentIdPrefixCreated": models.StudentIdPrefixCreated,
 }
 
 

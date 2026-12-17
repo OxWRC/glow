@@ -1,0 +1,13 @@
+{
+  "id": "schools.student-id-prefixes.created",
+  "method": "POST",
+  "path": "/schools/{school_id}/student-id-prefixes",
+  "status": 201,
+  "request_model": null,
+  "response_model": "StudentIdPrefixCreated",
+  "request": null,
+  "response": {
+    "prefix": "0",
+    "odk_school_id": "K7M2QX"
+  }
+}

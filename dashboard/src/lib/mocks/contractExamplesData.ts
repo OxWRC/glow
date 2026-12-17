@@ -1126,6 +1126,31 @@ export const contractExamplesData = [
     response: [],
   },
   {
+    id: "schools.student-id-prefixes.created",
+    method: "POST",
+    path: "/schools/{school_id}/student-id-prefixes",
+    status: 201,
+    request_model: null,
+    response_model: "StudentIdPrefixCreated",
+    request: null,
+    response: {
+      prefix: "0",
+      odk_school_id: "K7M2QX",
+    },
+  },
+  {
+    id: "schools.student-id-prefixes.forbidden",
+    method: "POST",
+    path: "/schools/{school_id}/student-id-prefixes",
+    status: 403,
+    request_model: null,
+    response_model: "ErrorDetailResponse",
+    request: null,
+    response: {
+      detail: "Only school staff can generate student IDs",
+    },
+  },
+  {
     id: "schools.user-default",
     method: "GET",
     path: "/schools",
