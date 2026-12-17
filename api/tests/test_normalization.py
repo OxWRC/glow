@@ -40,7 +40,8 @@ def test_null_school_leaves_uid_null():
     assert out["uid"].isna().all()
 
 
-def test_normalization_is_idempotent():
-    once = _norm([{"uid": "ab12cd", "school": "s1x2y3"}])
+def test_raw_uid_with_colon_is_still_namespaced():
+    out = _norm([{"uid": "ab:cd", "school": "s1"}, {"uid": "ab:cd", "school": None}])
 
-    assert normalize_submissions(once)["uid"].tolist() == ["S1X2Y3:AB12CD"]
+    assert out["uid"].iloc[0] == "S1:AB:CD"
+    assert pd.isna(out["uid"].iloc[1])

@@ -52,9 +52,7 @@ def normalize_submissions(df: pd.DataFrame) -> pd.DataFrame:
         school = df_normalized["school"].astype("string").str.strip().str.upper()
         uid = df_normalized["uid"].astype("string").str.strip().str.upper()
         df_normalized["school"] = school
-        # Idempotent: an already-namespaced uid is left alone (":" is not in
-        # the id alphabet, so it cannot be part of a raw uid).
-        df_normalized["uid"] = uid.where(uid.str.contains(":"), school + ":" + uid)
+        df_normalized["uid"] = school + ":" + uid
 
     # Parse createdAt timestamps and derive period_id
     if "createdAt" in df_normalized.columns:

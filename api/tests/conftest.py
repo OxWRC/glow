@@ -179,7 +179,7 @@ def empty_df():
 
 
 def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
-    """Helper to create a mock DataStore with pre-loaded data.
+    """Helper to create a mock DataStore with pre-loaded, already-normalized data.
 
     Args:
         df: DataFrame to inject into the DataStore
@@ -193,7 +193,12 @@ def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
 
     mock_client = MockODKClient(submissions_df=df, metadata=metadata)
     ds = DataStore(odk_client=mock_client)
-    ds._df = ds._process_loaded_data(df)
+    # df is already normalized (sample_df etc.): re-running normalization would
+    # namespace uids twice, so only redo _process_loaded_data's side effects.
+    ds._observed_periods = {}
+    ds._df = df
+    ds._extract_whitelists(df)
+    ds._compute_observed_periods(df)
     ds._metadata = metadata
     ds._lock = threading.Lock()
     ds.startup = lambda: None
