@@ -59,8 +59,23 @@ describe("isValid", () => {
 });
 
 describe("normaliseId", () => {
-  it("trims and uppercases", () => {
+  it("trims and uppercases ASCII", () => {
     expect(normaliseId("  ab1 ")).toBe("AB1");
+  });
+
+  it("returns empty only for empty input and preserves junk", () => {
+    expect(normaliseId("   ")).toBe("");
+    expect(normaliseId(" ab-ß ")).toBe("AB-ß");
+    expect(isValid(" ab-ß ")).toBe(false);
+  });
+});
+
+describe("alphabet guard", () => {
+  it("throws on characters outside 0-9A-Z", () => {
+    expect(() => checkChar("a1")).toThrow(RangeError);
+    expect(() => checkChar("é")).toThrow(RangeError);
+    expect(() => generateStudentIds("a", 1)).toThrow(RangeError);
+    expect(() => generateStudentIds("7-", 1)).toThrow(RangeError);
   });
 });
 
@@ -90,5 +105,12 @@ describe("generateStudentIds", () => {
     const rand = (n: number) =>
       Uint32Array.from({ length: n }, () => queue.shift() ?? 0);
     expect(generateStudentIds("A", 1, rand)[0].slice(1, 5)).toBe("0123");
+  });
+
+  it("accepts the largest unbiased value", () => {
+    const limit = 36 * Math.floor(2 ** 32 / 36);
+    const rand = () => Uint32Array.of(limit - 1);
+    // limit-1 is a multiple of 36 minus 1, i.e. index 35 -> "Z"
+    expect(generateStudentIds("A", 1, rand)[0].slice(1, 5)).toBe("ZZZZ");
   });
 });

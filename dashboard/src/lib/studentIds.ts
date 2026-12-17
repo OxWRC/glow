@@ -12,21 +12,25 @@ function run(values: number[]): { p: number; s: number } {
   return { p, s };
 }
 
+function assertAlphabet(s: string): void {
+  if (!/^[0-9A-Z]*$/.test(s)) throw new RangeError("not in ALPHABET");
+}
+
 export function checkChar(payload: string): string {
+  assertAlphabet(payload);
   const { p } = run([...payload].map((c) => ALPHABET.indexOf(c)));
   return ALPHABET[(37 - p) % 36];
 }
 
-// Trim, accept only ASCII [0-9A-Za-z], then uppercase. Returns "" if not ASCII
-// alphanumeric: toUpperCase alone folds non-ASCII ("ß" -> "SS", "ﬀ" -> "FF").
+// Trim and uppercase ASCII letters only (toUpperCase alone folds "ß" -> "SS").
+// Everything else is preserved so callers can tell empty from invalid.
 export function normaliseId(raw: string): string {
-  const t = raw.trim();
-  return /^[0-9A-Za-z]*$/.test(t) ? t.toUpperCase() : "";
+  return raw.trim().replace(/[a-z]/g, (c) => c.toUpperCase());
 }
 
 export function isValid(code: string): boolean {
   const c = normaliseId(code);
-  if (c.length < 2) return false;
+  if (c.length < 2 || !/^[0-9A-Z]+$/.test(c)) return false;
   return run([...c].map((ch) => ALPHABET.indexOf(ch))).s === 1;
 }
 
@@ -45,6 +49,7 @@ export function generateStudentIds(
   count: number,
   rand: (n: number) => Uint32Array = defaultRand,
 ): string[] {
+  assertAlphabet(prefix);
   if (count > 36 ** 4) throw new RangeError("count exceeds ID space");
   const bodies = new Set<string>();
   while (bodies.size < count) {
