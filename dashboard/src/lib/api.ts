@@ -623,6 +623,19 @@ export async function listVintages(token: string): Promise<Vintage[]> {
   });
 }
 
+export interface UnknownSchools {
+  total: number;
+  schools: { odk_school_id: string; count: number }[];
+}
+
+export async function getUnknownSchools(
+  token: string,
+): Promise<UnknownSchools> {
+  return apiFetch<UnknownSchools>("/admin/unknown-schools", {
+    headers: authHeaders(token),
+  });
+}
+
 function auditQuery(filters: AuditFilters): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(filters)) {
@@ -692,6 +705,8 @@ export interface School {
   name: string;
   size: string | null;
   category: string | null;
+  /** Generated school ID, read-only; admins give it to the school. */
+  odk_school_id: string | null;
   geographical_neighbor_ids: number[];
   statistical_neighbor_ids: number[];
   query_options?: QueryOptions;
@@ -818,4 +833,81 @@ export async function queryPeriodBased(
   const options: RequestInit = token ? { headers: authHeaders(token) } : {};
 
   return apiFetch<NewQueryResponse>(`/query${queryString}`, options);
+}
+
+// ─── Student logins ──────────────────────────────────────────────────────────
+
+export interface StudentIdPrefix {
+  prefix: string;
+  odk_school_id: string;
+}
+
+/** Why reserving a student ID prefix failed; `at` feeds the support code. */
+export class PrefixError extends Error {
+  at = new Date();
+  constructor(
+    public kind: "network" | "session" | "forbidden" | "server",
+    public status?: number,
+  ) {
+    super(`prefix-fetch ${status ?? kind}`);
+    this.name = "PrefixError";
+  }
+}
+
+export async function reserveStudentIdPrefix(
+  schoolId: number,
+  token: string,
+): Promise<StudentIdPrefix> {
+  try {
+    return await apiFetch<StudentIdPrefix>(
+      `/schools/${schoolId}/student-id-prefixes`,
+      { method: "POST", headers: authHeaders(token) },
+    );
+  } catch (e) {
+    if (e instanceof ApiError)
+      throw new PrefixError(
+        e.status === 401
+          ? "session"
+          : e.status === 403
+            ? "forbidden"
+            : "server",
+        e.status,
+      );
+    // fetch rejects with TypeError when the server cannot be reached
+    if (e instanceof TypeError) throw new PrefixError("network");
+    throw new PrefixError("server");
+  }
+}
+
+// ─── Public surveys ──────────────────────────────────────────────────────────
+
+export interface Survey {
+  form_id: string;
+  title: string;
+}
+
+export interface SurveyListResponse {
+  school: string;
+  surveys: Survey[];
+}
+
+export interface SurveyLink extends Survey {
+  url: string;
+}
+
+/** Unauthenticated. Sends only the school ID: student IDs never reach the API. */
+export async function getSurveys(school: string): Promise<SurveyListResponse> {
+  return apiFetch<SurveyListResponse>(
+    `/surveys?school=${encodeURIComponent(school)}`,
+  );
+}
+
+/** Unauthenticated; school ID and form ID only, like getSurveys. */
+export async function getSurveyLink(
+  formId: string,
+  school: string,
+): Promise<SurveyLink> {
+  return apiFetch<SurveyLink>(
+    `/surveys/${encodeURIComponent(formId)}/link?school=${encodeURIComponent(school)}`,
+  );
 }

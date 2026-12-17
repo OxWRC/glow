@@ -46,6 +46,14 @@ def normalize_submissions(df: pd.DataFrame) -> pd.DataFrame:
         # Naive timestamps from data are interpreted as UTC (utc=True below).
         df_normalized["createdAt"] = df_normalized["SubmissionDate"]
 
+    # Student ids are only unique within a school: uppercase/strip both and
+    # namespace uid as "SCHOOL:UID" (null if either is null).
+    if {"school", "uid"} <= set(df_normalized.columns):
+        school = df_normalized["school"].astype("string").str.strip().str.upper()
+        uid = df_normalized["uid"].astype("string").str.strip().str.upper()
+        df_normalized["school"] = school
+        df_normalized["uid"] = school + ":" + uid
+
     # Parse createdAt timestamps and derive period_id
     if "createdAt" in df_normalized.columns:
         # Convert to datetime if not already

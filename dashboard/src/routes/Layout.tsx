@@ -79,6 +79,11 @@ export function Layout() {
 
   const banner = DEMO_MODE ? <DemoBanner locale={locale} /> : null;
 
+  const canGenerate =
+    identity?.kind === "authenticated" &&
+    !identity.is_admin &&
+    identity.schools.length > 0;
+
   const isLogin = location.pathname.endsWith("/login");
 
   const displayName =
@@ -90,7 +95,7 @@ export function Layout() {
   const chrome = (
     <div className="min-h-screen bg-gray-50">
       {/* Navbar */}
-      <nav className="bg-white border-b border-gray-200 shadow-xs">
+      <nav className="print:hidden bg-white border-b border-gray-200 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center gap-8">
@@ -122,6 +127,14 @@ export function Layout() {
                     }`}
                   >
                     {i18n.t("nav.admin")}
+                  </a>
+                )}
+                {canGenerate && (
+                  <a
+                    href={`/${locale}/generate-student-logins`}
+                    className="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  >
+                    {i18n.t("nav.generateStudentLogins")}
                   </a>
                 )}
                 {DEMO_MODE && (
@@ -248,6 +261,15 @@ export function Layout() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {i18n.t("nav.admin")}
+              </a>
+            )}
+            {canGenerate && (
+              <a
+                href={`/${locale}/generate-student-logins`}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {i18n.t("nav.generateStudentLogins")}
               </a>
             )}
             {DEMO_MODE && (

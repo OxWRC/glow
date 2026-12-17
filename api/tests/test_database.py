@@ -1,44 +1,40 @@
-import pandas as pd
+import re
 
-from glow_api import database
-
-
-def test_extract_schools_from_dataframe_matches_by_odk_school_id_not_name(
-    db_session,
-):
-    """A school renamed by an admin must still be recognized as the same
-    school on the next sync (matched by odk_school_id), not re-created as a
-    duplicate keyed by the now-stale name."""
-    df = pd.DataFrame({"school": ["Beahanberg High School", "Beahanberg High School"]})
-
-    [school] = database.extract_schools_from_dataframe(db_session, df)
-    assert school.name == "Beahanberg High School"
-    assert school.odk_school_id == "Beahanberg High School"
-
-    school.name = "Beahanberg High (renamed)"
-    db_session.commit()
-
-    [school_again] = database.extract_schools_from_dataframe(db_session, df)
-    assert school_again.id == school.id
-    assert school_again.name == "Beahanberg High (renamed)"
-    assert len(database.list_schools(db_session)) == 1
+from glow_api import check_digit, database
 
 
-def test_extract_schools_from_dataframe_backfills_legacy_name_matched_school(
-    db_session,
-):
-    """A School row created before odk_school_id existed (name == the raw ODK
-    value, odk_school_id null) must be recognized and backfilled, not
-    collide with the name-uniqueness constraint on a fresh insert attempt."""
-    legacy = database.create_school(db_session, name="Beahanberg High School")
-    assert legacy.odk_school_id is None
+def test_create_school_generates_valid_unique_id(db_session):
+    ids = [
+        database.create_school(db_session, name=f"School {i}").odk_school_id
+        for i in range(50)
+    ]
+    assert len(set(ids)) == 50
+    assert all(re.fullmatch(r"[0-9A-Z]{4}", i) and check_digit.is_valid(i) for i in ids)
 
-    df = pd.DataFrame({"school": ["Beahanberg High School"]})
-    [school] = database.extract_schools_from_dataframe(db_session, df)
 
-    assert school.id == legacy.id
-    assert school.odk_school_id == "Beahanberg High School"
-    assert len(database.list_schools(db_session)) == 1
+def test_create_school_retries_on_collision(db_session, monkeypatch):
+    first = database.create_school(db_session, name="First")
+    codes = iter([first.odk_school_id, "ABC" + check_digit.check_char("ABC")])
+    monkeypatch.setattr(check_digit, "random_code", lambda n, rng=None: next(codes))
+
+    second = database.create_school(db_session, name="Second")
+
+    assert second.odk_school_id == "ABC" + check_digit.check_char("ABC")
+
+
+def test_create_demo_school_keeps_given_id(db_session):
+    school = database.create_demo_school(
+        db_session,
+        name="Demo",
+        odk_school_id="ABC" + check_digit.check_char("ABC"),
+        commit=True,
+    )
+    assert school.odk_school_id.startswith("ABC")
+
+
+def test_sync_schools_does_not_create_schools(db_session):
+    assert database.sync_schools(db_session) == []
+    assert database.list_schools(db_session) == []
 
 
 def test_upsert_user_by_sub_links_existing_username_instead_of_duplicating(

@@ -1,0 +1,85 @@
+{
+  "source": "Generated ad hoc with python-stdnum stdnum.iso7064.mod_37_36.calc_check_digit (independent ISO 7064 MOD 37,36 implementation; python-stdnum 1.x, not a project dependency) over payloads from random.Random(214).",
+  "vectors": [
+    {
+      "payload": "X",
+      "check": "8"
+    },
+    {
+      "payload": "MQ",
+      "check": "8"
+    },
+    {
+      "payload": "JYS",
+      "check": "O"
+    },
+    {
+      "payload": "EQ2G",
+      "check": "Y"
+    },
+    {
+      "payload": "DF5AH",
+      "check": "O"
+    },
+    {
+      "payload": "Z3E39",
+      "check": "E"
+    },
+    {
+      "payload": "LNC2R",
+      "check": "L"
+    },
+    {
+      "payload": "VT04W",
+      "check": "X"
+    },
+    {
+      "payload": "DQS11",
+      "check": "O"
+    },
+    {
+      "payload": "7RKCH",
+      "check": "9"
+    },
+    {
+      "payload": "39OS2T",
+      "check": "6"
+    },
+    {
+      "payload": "C38MWZ",
+      "check": "Y"
+    },
+    {
+      "payload": "M0D85U",
+      "check": "E"
+    },
+    {
+      "payload": "NMLTB2R",
+      "check": "4"
+    },
+    {
+      "payload": "DOOJNHN",
+      "check": "3"
+    },
+    {
+      "payload": "38AD5C3Q",
+      "check": "A"
+    },
+    {
+      "payload": "49PWJ3SLO",
+      "check": "R"
+    },
+    {
+      "payload": "RWSX3S4LF1",
+      "check": "J"
+    },
+    {
+      "payload": "GCYU6BXPNSZ",
+      "check": "G"
+    },
+    {
+      "payload": "VQDWUGBEHRGM",
+      "check": "G"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 from glow_api.auth import get_current_user, require_current_user
 from glow_api.counts_store import CountsStore, get_counts_store
 from glow_api.data import DataStore
-from glow_api.database import create_user, create_school, get_db
+from glow_api.database import create_demo_school, create_user, get_db
 from glow_api.metadata_models import Base
 from glow_api.main import app
 from glow_api.vintages import get_current_vintage_frame
@@ -93,6 +93,9 @@ def _audit_system_db(db_engine, monkeypatch):
         "SessionLocal",
         sessionmaker(autocommit=False, autoflush=False, bind=db_engine),
     )
+    from glow_api import known_schools
+
+    monkeypatch.setattr(known_schools, "SessionLocal", audit.SessionLocal)
 
 
 @pytest.fixture(scope="function")
@@ -108,19 +111,21 @@ def db_session(db_engine):
 @pytest.fixture(scope="function")
 def sample_schools(db_session):
     """Create sample schools in the test DB."""
-    alpha = create_school(
+    alpha = create_demo_school(
         db_session,
         name="Focus School Academy",
         size="medium",
         category="comprehensive",
-        odk_school_id="Focus School Academy",
+        odk_school_id="FOCUS SCHOOL ACADEMY",
+        commit=True,
     )
-    beta = create_school(
+    beta = create_demo_school(
         db_session,
         name="Neighbouring School",
         size="large",
         category="academy",
-        odk_school_id="Neighbouring School",
+        odk_school_id="NEIGHBOURING SCHOOL",
+        commit=True,
     )
     return {"Focus School Academy": alpha, "Neighbouring School": beta}
 
@@ -152,7 +157,7 @@ def admin_user(db_session, sample_schools):
 
 
 @pytest.fixture(scope="function")
-def sample_df():
+def sample_df(sample_schools):
     df = _make_df(SAMPLE_CSV)
     # Compute derived scores like the real DataStore does
     mock_client = MockODKClient()
@@ -179,7 +184,7 @@ def empty_df():
 
 
 def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
-    """Helper to create a mock DataStore with pre-loaded data.
+    """Helper to create a mock DataStore with pre-loaded, already-normalized data.
 
     Args:
         df: DataFrame to inject into the DataStore
@@ -193,7 +198,12 @@ def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
 
     mock_client = MockODKClient(submissions_df=df, metadata=metadata)
     ds = DataStore(odk_client=mock_client)
-    ds._df = ds._process_loaded_data(df)
+    # df is already normalized (sample_df etc.): re-running normalization would
+    # namespace uids twice, so only redo _process_loaded_data's side effects.
+    ds._observed_periods = {}
+    ds._df = df
+    ds._extract_whitelists(df)
+    ds._compute_observed_periods(df)
     ds._metadata = metadata
     ds._lock = threading.Lock()
     ds.startup = lambda: None
@@ -204,7 +214,7 @@ def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
 def _make_counts_store(df: pd.DataFrame) -> CountsStore:
     """A CountsStore holding df's uid/school/period_id, as the slim poll would."""
     store = CountsStore(odk_client=MockODKClient(), refresh_hours=0)
-    store._frame = df.reindex(columns=["uid", "school", "period_id"])
+    store._combined = store._frame = df.reindex(columns=["uid", "school", "period_id"])
     return store
 
 

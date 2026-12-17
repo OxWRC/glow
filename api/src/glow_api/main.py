@@ -25,6 +25,7 @@ from glow_api.routers import (
     me,
     query,
     schools,
+    surveys,
 )
 from glow_api.settings import settings
 from glow_api.vintages import VintageStorageNotConfigured, scheduled_cut_vintage
@@ -149,6 +150,7 @@ app.include_router(admin.router)
 app.include_router(me.router)
 app.include_router(dimensions.router)
 app.include_router(schools.router)
+app.include_router(surveys.router)
 app.include_router(query.router)
 app.include_router(export.router)
 app.include_router(api_keys.router)

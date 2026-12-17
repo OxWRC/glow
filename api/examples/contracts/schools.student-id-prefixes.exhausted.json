@@ -1,0 +1,12 @@
+{
+  "id": "schools.student-id-prefixes.exhausted",
+  "method": "POST",
+  "path": "/schools/{school_id}/student-id-prefixes",
+  "status": 409,
+  "request_model": null,
+  "response_model": "ErrorDetailResponse",
+  "request": null,
+  "response": {
+    "detail": "prefixes_exhausted"
+  }
+}

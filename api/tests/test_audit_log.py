@@ -11,6 +11,7 @@ from glow_api import audit as audit_module
 from glow_api.api_keys import issue_api_key
 from glow_api.auth import create_access_token
 from glow_api.counts_store import CountsStore
+from glow_api.database import create_demo_school
 from glow_api.metadata_models import AuditEvent
 from tests.mock_odk import MockODKClient
 
@@ -89,6 +90,7 @@ def test_scheduled_vintage_cut_is_system(db_session, monkeypatch, tmp_path):
     from glow_api.settings import settings
 
     monkeypatch.setattr(settings, "VINTAGES_DIR", str(tmp_path))
+    create_demo_school(db_session, name="Focus", odk_school_id="FOCUS", commit=True)
     df = pd.DataFrame({"uid": ["S1"], "school": ["Focus"], "bw_wbeing_1": [3]})
     vintages.scheduled_cut_vintage(
         DataStore(odk_client=MockODKClient(submissions_df=df))

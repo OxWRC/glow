@@ -30,10 +30,12 @@ def test_raw_export_is_unredacted(raw_client, sample_df):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert len(body["rows"]) == 15
-    assert {"S001", "S010"} <= {r["uid"] for r in body["rows"]}
+    assert {"FOCUS SCHOOL ACADEMY:S001", "NEIGHBOURING SCHOOL:S010"} <= {
+        r["uid"] for r in body["rows"]
+    }
     assert {r["school"] for r in body["rows"]} == {
-        "Focus School Academy",
-        "Neighbouring School",
+        "FOCUS SCHOOL ACADEMY",
+        "NEIGHBOURING SCHOOL",
     }
     assert {r["d_sex"] for r in body["rows"]} == {"M", "F"}
     # Same vintage as /export, so the two can be compared row-for-row.

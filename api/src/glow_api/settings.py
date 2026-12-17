@@ -1,7 +1,7 @@
 import json
-from typing import Any, List, Optional
+from typing import Annotated, Any, List, Optional
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from pydantic import field_validator
 
 
@@ -22,6 +22,18 @@ class Settings(BaseSettings):
     ODK_PROJECT_ID: int = 1  # Default for testing
     ODK_HOST_HEADER: str = ""  # e.g. odk.local when ODK_API_URL is https://nginx
     ODK_DEMOGRAPHICS_FORM_ID: str = "demographics_questionnaire"
+    # Browser-facing ODK origin, for the public survey links students open
+    ODK_PUBLIC_URL: str = "http://localhost:8080"
+    # JSON {form_id: {title, token}} written by glowctl with the ODK admin token;
+    # only with no file (dev) does the API look links up live (needs Manager)
+    ODK_PUBLIC_LINKS_FILE: str = ""
+    # Forms offered to students on /surveys, in display order
+    # NoDecode: let parse_list split a comma-separated env value, not JSON-decode it
+    SURVEY_FORM_IDS: Annotated[List[str], NoDecode] = [
+        "demographics_questionnaire",
+        "bewell_questionnaire",
+        "phq9_questionnaire",
+    ]
 
     # Data refresh configuration
     DATA_CACHE_PATH: Optional[str] = None  # If set, cache the slim counts frame
@@ -89,7 +101,11 @@ class Settings(BaseSettings):
     )
 
     @field_validator(
-        "DATA_PREFIXES", "DATA_DEMOGRAPHIC_PREFIXES", "CORS_ORIGINS", mode="before"
+        "DATA_PREFIXES",
+        "DATA_DEMOGRAPHIC_PREFIXES",
+        "CORS_ORIGINS",
+        "SURVEY_FORM_IDS",
+        mode="before",
     )
     @classmethod
     def parse_list(cls, v) -> List[str]:

@@ -78,8 +78,8 @@ python ./scripts/odk/transform_mock_data.py \
   --output-dir "${SEED_DIR}" \
   --forms-dir ./odk-forms
 
-echo "==> Starting scratch ODK stack (project: ${COMPOSE_PROJECT_NAME}, ports 18080/18443)"
-${COMPOSE} up -d --build odk-service nginx pyxform
+echo "==> Starting scratch ODK stack (project: ${COMPOSE_PROJECT_NAME}, port 18080)"
+${COMPOSE} up -d --build mail odk-service nginx pyxform
 
 echo "==> Waiting for ODK Central to be ready"
 max_wait=180
@@ -110,9 +110,8 @@ echo "${CREATE_OUTPUT}"
 ${COMPOSE} exec -T odk-service \
   node /usr/odk/lib/bin/cli.js -u "${ODK_ADMIN_EMAIL}" user-promote 2>&1 || true
 
-export ODK_API_BASE="https://localhost:18443/v1"
+export ODK_API_BASE="http://localhost:18080/v1"
 export ODK_HOST_HEADER="odk.local"
-export ODK_CURL_INSECURE=1
 source ./scripts/odk/odk-api-helper.sh
 
 echo "==> Authenticating as admin"
@@ -139,7 +138,7 @@ uv run ./scripts/odk/seed_odk_test_data.py \
   --seed-dir "${SEED_DIR}" \
   --manifest "${MANIFEST_PATH}" \
   --forms-dir ./odk-forms \
-  --odk-url https://localhost:18443 \
+  --odk-url http://localhost:18080 \
   --email "${ODK_API_EMAIL}" \
   --password "${ODK_API_PASSWORD}" \
   --project-id "${PROJECT_ID}"

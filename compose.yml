@@ -29,6 +29,11 @@ services:
       GLOW_ODK_HOST_HEADER: ${GLOW_ODK_HOST_HEADER:-odk.${GLOW_DOMAIN:-localhost}}
       GLOW_ODK_API_EMAIL: ${GLOW_ODK_API_EMAIL:-}
       GLOW_ODK_API_PASSWORD: ${GLOW_ODK_API_PASSWORD:-}
+      GLOW_ODK_PUBLIC_URL: ${GLOW_ODK_PUBLIC_URL:-https://odk.${GLOW_DOMAIN:-localhost}:${ODK_PUBLIC_HTTPS_PORT:-443}}
+      # Student links glowctl creates with the ODK admin token (the API's ODK
+      # account is only a Project Viewer); absent in dev = live lookup.
+      GLOW_ODK_PUBLIC_LINKS_FILE: /var/lib/glow-odk-public-links/links.json
+      GLOW_SURVEY_FORM_IDS: ${GLOW_SURVEY_FORM_IDS:-demographics_questionnaire,bewell_questionnaire,phq9_questionnaire}
       GLOW_ODK_PROJECT_ID: ${GLOW_ODK_PROJECT_ID:-1}
       GLOW_ODK_FORM_ID: ${GLOW_ODK_FORM_ID:-bewell_questionnaire}
       GLOW_ODK_VERIFY_SSL: ${GLOW_ODK_VERIFY_SSL:-true}
@@ -65,6 +70,7 @@ services:
       GLOW_SMTP_PASSWORD: ${GLOW_SMTP_PASSWORD:-}
     volumes:
       - {<<: *bind, source: "${GLOW_STATE_DIR:-./docker-mount-data}/vintages", target: /var/lib/glow-vintages}
+      - {<<: *bind, source: "${GLOW_STATE_DIR:-./docker-mount-data}/odk-public-links", target: /var/lib/glow-odk-public-links, read_only: true}
     depends_on:
       api-db:
         condition: service_healthy

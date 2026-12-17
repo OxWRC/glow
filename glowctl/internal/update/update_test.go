@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -922,4 +923,50 @@ func modeOf(t *testing.T, p string) os.FileMode {
 		t.Fatal(err)
 	}
 	return fi.Mode()
+}
+
+// The real syncForms (other tests stub it) records each survey's link token.
+func TestSyncFormsWritesSurveyLinks(t *testing.T) {
+	st := t.TempDir()
+	if err := os.Mkdir(filepath.Join(st, "odk-public-links"), 0o755); err != nil { // install creates it
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var reqs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		reqs = append(reqs, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+		switch p := r.URL.Path; {
+		case p == "/v1/sessions":
+			fmt.Fprint(w, `{"token":"TOK"}`)
+		case strings.HasPrefix(p, "/v1/sessions/"):
+		case strings.HasSuffix(p, "/public-links") && r.Method == "GET":
+			fmt.Fprint(w, `[]`)
+		case strings.HasSuffix(p, "/public-links"):
+			fmt.Fprintf(w, `{"displayName":"GLOW students","token":"T-%s"}`, strings.Split(p, "/")[5])
+		case strings.HasPrefix(p, "/v1/projects/1/forms/"):
+			fmt.Fprintf(w, `{"name":"Form %s","enketoId":null}`, strings.TrimPrefix(p, "/v1/projects/1/forms/"))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	port := srv.Listener.Addr().(*net.TCPAddr).Port
+	cfg := &config.Config{Domain: "example.org", TLSMode: "off", HTTPPort: port, StateDir: st, SurveyFormIDs: "s1,s2"}
+	var out strings.Builder
+	if err := syncForms(context.Background(), cfg, mustSecrets(t, st), t.TempDir(), &out, func(string, ...any) {}); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	b, err := os.ReadFile(filepath.Join(st, "odk-public-links", "links.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]struct{ Title, Token string }
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["s1"].Title != "Form s1" || got["s1"].Token != "T-s1" || got["s2"].Token != "T-s2" {
+		t.Fatalf("links.json:\n%s\nrequests: %v", b, reqs)
+	}
 }

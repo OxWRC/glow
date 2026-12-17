@@ -62,6 +62,14 @@ class MockODKClient:
         self.list_forms_count = 0
         self.last_select: Optional[list[str]] = None
         self.last_etags: Dict[str, str] = {}
+        # form_id -> (title, url); forms absent here can't be resolved
+        self.public_links: Dict[str, tuple[str, str]] = {}
+
+    def get_public_form_link(self, form_id: str) -> tuple[str, str]:
+        try:
+            return self.public_links[form_id]
+        except KeyError:
+            raise RuntimeError(f"form {form_id} not found") from None
 
     @property
     def submissions_df(self) -> pd.DataFrame:

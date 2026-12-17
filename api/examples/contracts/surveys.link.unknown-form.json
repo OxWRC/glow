@@ -1,0 +1,12 @@
+{
+  "id": "surveys.link.unknown-form",
+  "method": "GET",
+  "path": "/surveys/{form_id}/link",
+  "status": 404,
+  "request_model": null,
+  "response_model": "ErrorDetailResponse",
+  "request": null,
+  "response": {
+    "detail": "unknown_form"
+  }
+}

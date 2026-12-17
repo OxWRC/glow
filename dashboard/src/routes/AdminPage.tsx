@@ -13,6 +13,8 @@ import {
 } from "../lib/api";
 import { ApiKeysPanel } from "../lib/components/ApiKeysPanel";
 import { AuditLogPanel } from "../lib/components/AuditLogPanel";
+import { UnknownSchoolsPanel } from "../lib/components/UnknownSchoolsPanel";
+import { IdText } from "../lib/components/IdText";
 import { VintagesPanel } from "../lib/components/VintagesPanel";
 import { useAuth, useIsAdmin } from "../auth/AuthContext";
 import { createI18n, availableLocales, type Locale } from "../lib/i18n";
@@ -183,6 +185,7 @@ export function AdminPage() {
     ["users", "admin.sectionUsers"],
     ["api-keys", "admin.sectionApiKeys"],
     ["vintages", "admin.sectionVintages"],
+    ["unknown-schools", "admin.sectionUnknownSchools"],
     ["audit", "admin.sectionAudit"],
   ];
 
@@ -351,6 +354,8 @@ export function AdminPage() {
 
       {token && <VintagesPanel token={token} locale={locale} />}
 
+      {token && <UnknownSchoolsPanel token={token} locale={locale} />}
+
       {token && <AuditLogPanel token={token} locale={locale} />}
 
       {/* Create/Edit Modal */}
@@ -403,28 +408,32 @@ export function AdminPage() {
               ) : schools.length > 0 ? (
                 <div className="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-md p-3">
                   {schools.map((school) => (
-                    <label
-                      key={school.id}
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        className="rounded-sm border-gray-300"
-                        checked={formSchoolIds.includes(school.id)}
-                        onChange={(e) => {
-                          if (e.currentTarget.checked) {
-                            setFormSchoolIds((prev) => [...prev, school.id]);
-                          } else {
-                            setFormSchoolIds((prev) =>
-                              prev.filter((id) => id !== school.id),
-                            );
-                          }
-                        }}
-                      />
-                      <span className="text-sm text-gray-700">
-                        {school.name}
-                      </span>
-                    </label>
+                    <div key={school.id} className="flex items-center gap-2">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="rounded-sm border-gray-300"
+                          checked={formSchoolIds.includes(school.id)}
+                          onChange={(e) => {
+                            if (e.currentTarget.checked) {
+                              setFormSchoolIds((prev) => [...prev, school.id]);
+                            } else {
+                              setFormSchoolIds((prev) =>
+                                prev.filter((id) => id !== school.id),
+                              );
+                            }
+                          }}
+                        />
+                        <span className="text-sm text-gray-700">
+                          {school.name}
+                        </span>
+                      </label>
+                      {school.odk_school_id && (
+                        <span className="text-sm text-gray-500">
+                          <IdText value={school.odk_school_id} />
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
               ) : (

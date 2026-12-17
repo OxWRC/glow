@@ -251,7 +251,6 @@ data/*
 .github/copilot-instructions.md
 skills-lock.json
 
-docs/superpowers/
 .superpowers/
 
 # Local-only ops script (EBS volume probe)

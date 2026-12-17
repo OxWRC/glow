@@ -110,3 +110,10 @@ def test_unconfigured_vintages_dir_exits_cleanly(cli_env, monkeypatch, sub):
     assert "GLOW_VINTAGES_DIR" in result.output
     assert "Traceback" not in result.output
     assert isinstance(result.exception, SystemExit)
+
+
+def test_schools_list_shows_school_id(cli_env, sample_schools):
+    result = CliRunner().invoke(cli_module.cli, ["schools", "list"])
+    assert result.exit_code == 0
+    for school in sample_schools.values():
+        assert f"school ID={school.odk_school_id}" in result.output

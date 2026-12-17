@@ -24,11 +24,16 @@ import argparse
 import csv
 import hashlib
 import json
+import random
 import re
+import sys
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "api" / "src"))
+from glow_api.check_digit import ALPHABET, check_char, prefix_for_index  # noqa: E402
 
 
 PERIOD_BY_WAVE = {
@@ -92,6 +97,36 @@ def build_instance_id(uid: str, form_id: str, period_id: str) -> str:
     return f"uuid:{digest}"
 
 
+def _code(rng: random.Random, n: int, prefix: str = "") -> str:
+    payload = prefix + "".join(rng.choice(ALPHABET) for _ in range(n))
+    return payload + check_char(payload)
+
+
+def make_id_maps(
+    schools: list[str], uids_by_school: dict[str, list[str]]
+) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
+    """Deterministic valid school IDs (3+check) and uids (prefix+4+check).
+
+    Prefixes follow the school's position in `schools`, as the API allocates them.
+    """
+    school_ids: dict[str, str] = {}
+    uid_ids: dict[tuple[str, str], str] = {}
+    for index, school in enumerate(schools):
+        rng = random.Random(stable_int("school_id", school))
+        while (sid := _code(rng, 3)) in school_ids.values():
+            pass
+        school_ids[school] = sid
+        prefix = prefix_for_index(index)
+        rng = random.Random(stable_int("uid", school))
+        used: set[str] = set()
+        for uid in uids_by_school.get(school, []):
+            while (code := _code(rng, 4, prefix)) in used:
+                pass
+            used.add(code)
+            uid_ids[(school, uid)] = code
+    return school_ids, uid_ids
+
+
 def slugify(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
     return slug or "school"
@@ -107,6 +142,8 @@ def parse_form_fields(form_path: Path) -> list[str]:
     for child in data:
         tag = child.tag.split("}")[-1]
         if tag == "meta":
+            continue
+        if re.search(r"_p\d+$", tag):  # hidden check-digit calculate nodes
             continue
         fields.append(tag)
     return fields
@@ -380,6 +417,19 @@ def main() -> None:
         wave = int(row["wave"])
         school_students.setdefault(school, {}).setdefault(uid, {})[wave] = row
 
+    uids_by_school: dict[str, list[str]] = {}
+    for school in schools:
+        if plans[school].donor_only:
+            continue
+        school_map = {
+            uid: dict(waves) for uid, waves in school_students[school].items()
+        }
+        school_map.update(synthetic_joiners(school_map))
+        uids_by_school[school] = [
+            f"{plans[school].school_code}_{uid}" for uid in sorted(school_map)
+        ]
+    school_ids, uid_ids = make_id_maps(schools, uids_by_school)
+
     bewell_v1_rows: list[dict[str, str]] = []
     bewell_v2_rows: list[dict[str, str]] = []
     phq_rows: list[dict[str, str]] = []
@@ -392,6 +442,7 @@ def main() -> None:
         school_plan_rows.append(
             {
                 "school": plan.school,
+                "school_id": school_ids[school],
                 "school_code": plan.school_code,
                 "target_waves": ",".join(str(w) for w in plan.target_waves),
                 "phq_mode": plan.phq_mode,
@@ -461,22 +512,28 @@ def main() -> None:
                     bewell_v1_rows.append(
                         helper_values
                         | build_bewell_v1_record(
-                            bewell_v1_fields, source_row, prefixed_uid, school
+                            bewell_v1_fields,
+                            source_row,
+                            uid_ids[(school, prefixed_uid)],
+                            school_ids[school],
                         )
                     )
                 else:
                     bewell_v2_rows.append(
                         helper_values
                         | build_form_record(
-                            bewell_v2_fields, source_row, prefixed_uid, school
+                            bewell_v2_fields,
+                            source_row,
+                            uid_ids[(school, prefixed_uid)],
+                            school_ids[school],
                         )
                     )
 
                 manifest_rows.append(
                     {
                         "instance_id": instance_id,
-                        "uid": prefixed_uid,
-                        "school": school,
+                        "uid": uid_ids[(school, prefixed_uid)],
+                        "school": school_ids[school],
                         "form_id": "bewell_questionnaire",
                         "form_version": version,
                         "source_wave": str(source_wave),
@@ -506,15 +563,20 @@ def main() -> None:
                             "target_created_at": created_at,
                             "boundary_case": str(boundary_case).lower(),
                         }
-                        | build_phq_record(phq_fields, source_row, prefixed_uid, school)
+                        | build_phq_record(
+                            phq_fields,
+                            source_row,
+                            uid_ids[(school, prefixed_uid)],
+                            school_ids[school],
+                        )
                     )
                     manifest_rows.append(
                         {
                             "instance_id": build_instance_id(
                                 prefixed_uid, "phq9_questionnaire", period_id
                             ),
-                            "uid": prefixed_uid,
-                            "school": school,
+                            "uid": uid_ids[(school, prefixed_uid)],
+                            "school": school_ids[school],
                             "form_id": "phq9_questionnaire",
                             "form_version": "1",
                             "source_wave": str(source_wave),
@@ -547,8 +609,8 @@ def main() -> None:
                         | build_demographics_record(
                             demographics_fields,
                             source_row,
-                            prefixed_uid,
-                            school,
+                            uid_ids[(school, prefixed_uid)],
+                            school_ids[school],
                             source_wave,
                         )
                     )
@@ -557,8 +619,8 @@ def main() -> None:
                             "instance_id": build_instance_id(
                                 prefixed_uid, "demographics_questionnaire", period_id
                             ),
-                            "uid": prefixed_uid,
-                            "school": school,
+                            "uid": uid_ids[(school, prefixed_uid)],
+                            "school": school_ids[school],
                             "form_id": "demographics_questionnaire",
                             "form_version": "1",
                             "source_wave": str(source_wave),
@@ -613,6 +675,7 @@ def main() -> None:
         school_plan_rows,
         [
             "school",
+            "school_id",
             "school_code",
             "target_waves",
             "phq_mode",
