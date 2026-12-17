@@ -13,7 +13,11 @@ import pandas as pd
 import requests
 import urllib3
 
+from glow_api.settings import settings
+
 logger = logging.getLogger(__name__)
+
+PUBLIC_LINK_NAME = "GLOW students"
 
 # Disable SSL warnings if SSL verification is disabled
 if os.getenv("GLOW_ODK_VERIFY_SSL", "true").lower() == "false":
@@ -50,6 +54,7 @@ class ODKClient:
         self.password = password
         self.project_id = project_id
         self.verify_ssl = verify_ssl
+        self._public_links: dict[str, tuple[str, str]] = {}
 
         # ODK's nginx routes by server_name; anything else hits its 421 catch-all.
         self.default_headers = {"Host": host_header} if host_header else {}
@@ -107,6 +112,48 @@ class ODKClient:
         request = requests.get(*args, auth=(self.username, self.password), **kwargs)
         request.raise_for_status()
         return request
+
+    def post(self, *args, **kwargs) -> requests.Response:
+        kwargs.setdefault("verify", self.verify_ssl)
+        kwargs["headers"] = {**self.default_headers, **kwargs.get("headers", {})}
+        kwargs.setdefault("timeout", 30)
+        response = requests.post(*args, auth=(self.username, self.password), **kwargs)
+        response.raise_for_status()
+        return response
+
+    def get_public_form_link(self, form_id: str) -> tuple[str, str]:
+        """Return (title, URL) of the shared student link for a form.
+
+        Reuses the first live "GLOW students" public link, else creates one.
+        Cached per form for the process lifetime.
+        shortcut: a revoked link stays cached until restart, add a TTL if
+        operators revoke links.
+        """
+        if form_id in self._public_links:
+            return self._public_links[form_id]
+        form_url = f"{self.base_url}/v1/projects/{self.project_id}/forms/{form_id}"
+        form = self.get(form_url).json()
+        links = self.get(f"{form_url}/public-links").json()
+        link = (
+            next(
+                (
+                    link
+                    for link in links
+                    if link.get("displayName") == PUBLIC_LINK_NAME and link.get("token")
+                ),
+                None,
+            )
+            or self.post(
+                f"{form_url}/public-links",
+                json={"displayName": PUBLIC_LINK_NAME, "once": False},
+            ).json()
+        )
+        result = (
+            form["name"],
+            f"{settings.ODK_PUBLIC_URL}/-/{form['enketoId']}?st={link['token']}",
+        )
+        self._public_links[form_id] = result
+        return result
 
     def _list_forms(self) -> list[dict[str, Any]]:
         """List forms visible in the configured project."""

@@ -88,6 +88,8 @@ This keeps ODK Central isolated from the dashboard while still allowing API-medi
 | `GLOW_ODK_API_EMAIL` | `test@example.com` | ODK Central admin email |
 | `GLOW_ODK_API_PASSWORD` | `test-password` | ODK Central admin password |
 | `GLOW_ODK_PROJECT_ID` | `1` | ODK Central project ID |
+| `GLOW_ODK_PUBLIC_URL` | `http://localhost:8080` | Browser-facing ODK Central origin used in the public survey links on `/surveys` (compose: `https://odk.<GLOW_DOMAIN>`) |
+| `GLOW_SURVEY_FORM_IDS` | `demographics_questionnaire,bewell_questionnaire,phq9_questionnaire` | ODK form IDs offered to students on `/surveys`, in order |
 | `GLOW_ODK_FORM_ID` | `bewell_questionnaire` | ODK form ID |
 | `GLOW_DATA_CACHE_PATH` | *(none)* | Optional path for the live-counts cache (e.g., `/data/cache.parquet`); `glow-api demo reset` seeds demo schools from it |
 | `GLOW_DATA_REFRESH_HOURS` | `1` | How often to poll ODK Central for live collection counts (`uid`/`school`/date only). The full dataset is fetched only when a vintage is cut |

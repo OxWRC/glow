@@ -1,0 +1,12 @@
+{
+  "id": "surveys.unknown-school",
+  "method": "GET",
+  "path": "/surveys",
+  "status": 404,
+  "request_model": null,
+  "response_model": "ErrorDetailResponse",
+  "request": null,
+  "response": {
+    "detail": "unknown_school"
+  }
+}

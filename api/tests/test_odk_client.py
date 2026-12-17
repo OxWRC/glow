@@ -216,3 +216,54 @@ def test_fetch_submissions_without_select_sends_no_params(client, monkeypatch):
         "http://odk.test/v1/projects/1/forms/f1.svc/Submissions",
         None,
     ) in calls
+
+
+def _link_client(client, monkeypatch, links):
+    """Fake ODK HTTP: form read + public-links list; returns the POST log."""
+    posts = []
+
+    def get(url, **kw):
+        if url.endswith("/public-links"):
+            return FakeResponse(payload=links)
+        return FakeResponse(payload={"name": "BeWell", "enketoId": "EID"})
+
+    def post(url, **kw):
+        posts.append((url, kw["json"]))
+        return FakeResponse(payload={"displayName": "GLOW students", "token": "NEW"})
+
+    monkeypatch.setattr(client, "get", get)
+    monkeypatch.setattr(client, "post", post)
+    return posts
+
+
+def test_public_link_reuses_existing_and_skips_revoked(client, monkeypatch):
+    from glow_api.settings import settings
+
+    posts = _link_client(
+        client,
+        monkeypatch,
+        [
+            {"displayName": "GLOW students", "token": None},  # revoked
+            {"displayName": "Other", "token": "X"},
+            {"displayName": "GLOW students", "token": "TOK"},
+        ],
+    )
+    assert client.get_public_form_link("f1") == (
+        "BeWell",
+        f"{settings.ODK_PUBLIC_URL}/-/EID?st=TOK",
+    )
+    assert posts == []
+
+
+def test_public_link_created_when_missing_and_reused(client, monkeypatch):
+    posts = _link_client(client, monkeypatch, [])
+    first = client.get_public_form_link("f1")
+    second = client.get_public_form_link("f1")
+    assert first == second
+    assert first[1].endswith("/-/EID?st=NEW")
+    assert posts == [
+        (
+            "http://odk.test/v1/projects/1/forms/f1/public-links",
+            {"displayName": "GLOW students", "once": False},
+        )
+    ]

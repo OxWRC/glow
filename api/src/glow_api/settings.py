@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     ODK_PROJECT_ID: int = 1  # Default for testing
     ODK_HOST_HEADER: str = ""  # e.g. odk.local when ODK_API_URL is https://nginx
     ODK_DEMOGRAPHICS_FORM_ID: str = "demographics_questionnaire"
+    # Browser-facing ODK origin, for the public survey links students open
+    ODK_PUBLIC_URL: str = "http://localhost:8080"
+    # Forms offered to students on /surveys, in display order
+    SURVEY_FORM_IDS: List[str] = [
+        "demographics_questionnaire",
+        "bewell_questionnaire",
+        "phq9_questionnaire",
+    ]
 
     # Data refresh configuration
     DATA_CACHE_PATH: Optional[str] = None  # If set, cache the slim counts frame

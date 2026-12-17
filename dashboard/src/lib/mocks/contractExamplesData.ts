@@ -1275,4 +1275,40 @@ export const contractExamplesData = [
       },
     ],
   },
+  {
+    id: "surveys.list",
+    method: "GET",
+    path: "/surveys",
+    status: 200,
+    request_model: null,
+    response_model: "SurveyLinksResponse",
+    request: null,
+    response: {
+      school: "K7M2QX",
+      surveys: [
+        {
+          form_id: "demographics_questionnaire",
+          title: "Demographics",
+          url: "https://odk.example.org/-/AbC123?st=token1",
+        },
+        {
+          form_id: "bewell_questionnaire",
+          title: "BeWell",
+          url: "https://odk.example.org/-/DeF456?st=token2",
+        },
+      ],
+    },
+  },
+  {
+    id: "surveys.unknown-school",
+    method: "GET",
+    path: "/surveys",
+    status: 404,
+    request_model: null,
+    response_model: "ErrorDetailResponse",
+    request: null,
+    response: {
+      detail: "unknown_school",
+    },
+  },
 ] as const;
