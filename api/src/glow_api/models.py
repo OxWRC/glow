@@ -275,15 +275,20 @@ class StudentIdPrefixCreated(BaseModel):
     odk_school_id: str
 
 
+class Survey(BaseModel):
+    form_id: str
+    title: str
+
+
+class SurveyListResponse(BaseModel):
+    school: str
+    surveys: list[Survey]
+
+
 class SurveyLink(BaseModel):
     form_id: str
     title: str
     url: str
-
-
-class SurveyLinksResponse(BaseModel):
-    school: str
-    surveys: list[SurveyLink]
 
 
 class UnknownSchool(BaseModel):

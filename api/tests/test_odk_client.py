@@ -218,28 +218,32 @@ def test_fetch_submissions_without_select_sends_no_params(client, monkeypatch):
     ) in calls
 
 
-def _link_client(client, monkeypatch, links):
-    """Fake ODK HTTP: form read + public-links list; returns the POST log."""
-    posts = []
+def _link_client(client, monkeypatch, links, enketo_id="EID"):
+    """Fake ODK HTTP: form read + public-links list; returns the request log."""
+    calls = []
 
     def get(url, **kw):
+        calls.append(("GET", url))
         if url.endswith("/public-links"):
             return FakeResponse(payload=links)
-        return FakeResponse(payload={"name": "BeWell", "enketoId": "EID"})
+        return FakeResponse(payload={"name": "BeWell", "enketoId": enketo_id})
 
     def post(url, **kw):
-        posts.append((url, kw["json"]))
+        calls.append(("POST", url, kw["json"]))
         return FakeResponse(payload={"displayName": "GLOW students", "token": "NEW"})
 
     monkeypatch.setattr(client, "get", get)
     monkeypatch.setattr(client, "post", post)
-    return posts
+    return calls
+
+
+FORM = "http://odk.test/v1/projects/1/forms/f1"
 
 
 def test_public_link_reuses_existing_and_skips_revoked(client, monkeypatch):
     from glow_api.settings import settings
 
-    posts = _link_client(
+    calls = _link_client(
         client,
         monkeypatch,
         [
@@ -252,21 +256,17 @@ def test_public_link_reuses_existing_and_skips_revoked(client, monkeypatch):
         "BeWell",
         f"{settings.ODK_PUBLIC_URL}/-/EID?st=TOK",
     )
-    assert posts == []
+    assert [c for c in calls if c[0] == "POST"] == []
 
 
-def test_public_link_created_when_missing_and_reused(client, monkeypatch):
-    posts = _link_client(client, monkeypatch, [])
-    first = client.get_public_form_link("f1")
-    second = client.get_public_form_link("f1")
-    assert first == second
-    assert first[1].endswith("/-/EID?st=NEW")
-    assert posts == [
-        (
-            "http://odk.test/v1/projects/1/forms/f1/public-links",
-            {"displayName": "GLOW students", "once": False},
-        )
-    ]
+def test_public_link_created_when_missing(client, monkeypatch):
+    calls = _link_client(client, monkeypatch, [])
+    assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=NEW")
+    assert (
+        "POST",
+        f"{FORM}/public-links",
+        {"displayName": "GLOW students", "once": False},
+    ) in calls
 
 
 def test_public_link_url_strips_trailing_slash(client, monkeypatch):
@@ -277,53 +277,97 @@ def test_public_link_url_strips_trailing_slash(client, monkeypatch):
     assert client.get_public_form_link("f1")[1] == "https://odk.example.org/-/EID?st=T"
 
 
-def test_public_link_read_from_glowctl_file_first(client, monkeypatch, tmp_path):
-    """glowctl writes the links with the ODK admin token; the API's own
-    account (Project Viewer) cannot list or create public links."""
+def _links_file(monkeypatch, tmp_path, text):
     from glow_api.settings import settings
 
-    links = tmp_path / "links.json"
-    links.write_text(
-        '{"f1": {"title": "From file", "url": "https://odk.example.org/-/E?st=F"}}'
-    )
-    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(links))
+    path = tmp_path / "links.json"
+    path.write_text(text)
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(path))
+    return path
 
-    def no_odk(*a, **kw):
-        raise AssertionError("ODK must not be called when the file has the form")
 
-    monkeypatch.setattr(client, "get", no_odk)
-    monkeypatch.setattr(client, "post", no_odk)
+def test_public_link_token_from_glowctl_file(client, monkeypatch, tmp_path):
+    """glowctl records the tokens with the ODK admin account; the API's own
+    account (Project Viewer) only reads the form for its enketoId and name."""
+    _links_file(monkeypatch, tmp_path, '{"f1": {"title": "Old", "token": "FILE"}}')
+    calls = _link_client(client, monkeypatch, [])
     assert client.get_public_form_link("f1") == (
-        "From file",
-        "https://odk.example.org/-/E?st=F",
+        "BeWell",
+        "http://localhost:8080/-/EID?st=FILE",
     )
-    # Rewritten by a later glowctl run: read again, not cached.
-    links.write_text('{"f1": {"title": "New", "url": "u2"}}')
-    assert client.get_public_form_link("f1") == ("New", "u2")
+    assert calls == [("GET", FORM)]
 
 
-def test_public_link_falls_back_to_live_lookup(client, monkeypatch, tmp_path):
+def test_public_link_form_missing_from_file_fails_without_odk(
+    client, monkeypatch, tmp_path
+):
+    """A Viewer can't list or create public links: never try in production."""
+    _links_file(monkeypatch, tmp_path, '{"f2": {"title": "x", "token": "y"}}')
+    calls = _link_client(client, monkeypatch, [])
+    with pytest.raises(RuntimeError, match="token"):
+        client.get_public_form_link("f1")
+    assert calls == []
+
+
+def test_public_link_falls_back_to_live_lookup_without_file(
+    client, monkeypatch, tmp_path
+):
     from glow_api.settings import settings
 
-    # Configured but absent (dev compose), then present without this form.
     monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(tmp_path / "no.json"))
     _link_client(client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}])
-    assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
-    other = tmp_path / "links.json"
-    other.write_text('{"f2": {"title": "x", "url": "y"}}')
-    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(other))
-    client._public_links.clear()
     assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
 
 
 def test_public_link_refuses_form_without_enketo_id(client, monkeypatch):
-    import pytest
-
-    monkeypatch.setattr(
-        client,
-        "get",
-        lambda url, **kw: FakeResponse(payload={"name": "x", "enketoId": None}),
+    _link_client(
+        client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}], None
     )
     with pytest.raises(RuntimeError, match="Enketo"):
         client.get_public_form_link("f1")
-    assert "f1" not in client._public_links
+
+
+def test_public_link_success_cached_for_an_hour(client, monkeypatch):
+    now = [1000.0]
+    client._clock = lambda: now[0]
+    calls = _link_client(
+        client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}]
+    )
+    first = client.get_public_form_link("f1")
+    n = len(calls)
+    now[0] += 3599
+    assert client.get_public_form_link("f1") == first
+    assert len(calls) == n
+    now[0] += 2
+    client.get_public_form_link("f1")
+    assert len(calls) > n
+
+
+def test_public_link_failure_cached_briefly_then_retried(client, monkeypatch):
+    now = [1000.0]
+    client._clock = lambda: now[0]
+    calls = _link_client(
+        client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}], None
+    )
+    with pytest.raises(RuntimeError):
+        client.get_public_form_link("f1")
+    n = len(calls)
+    now[0] += 29
+    with pytest.raises(RuntimeError):
+        client.get_public_form_link("f1")
+    assert len(calls) == n  # cached failure: no ODK call
+    now[0] += 2
+    _link_client(client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}])
+    assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
+
+
+def test_read_public_links_file(monkeypatch, tmp_path):
+    from glow_api.odk_client import read_public_links
+    from glow_api.settings import settings
+
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", "")
+    assert read_public_links() is None
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(tmp_path / "no.json"))
+    assert read_public_links() is None
+    _links_file(monkeypatch, tmp_path, '{"f1": {"title": "T", "token": "X"}}')
+    assert read_public_links() == {"f1": {"title": "T", "token": "X"}}

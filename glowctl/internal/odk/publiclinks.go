@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/oxwrc/glow/glowctl/internal/state"
 )
@@ -22,58 +21,35 @@ const PublicLinksDir = "odk-public-links"
 // PublicLink is one entry of the links file the API reads.
 type PublicLink struct {
 	Title string `json:"title"`
-	URL   string `json:"url"`
+	Token string `json:"token"`
 }
 
-// enketoPolls bounds the wait for Central to register a new form with Enketo.
-const enketoPolls = 15
-
 // EnsurePublicLinks makes sure each form has a live "GLOW students" public
-// link and writes {formID: {title, url}} to path. Listing and creating public
+// link and writes {formID: {title, token}} to path. Listing and creating public
 // links needs Project Manager, so this runs with the admin token: the API's
-// own ODK account stays a Project Viewer. Forms that are missing or not yet
-// registered with Enketo are skipped with a warning (the API then falls back
-// to its live lookup for them).
-func EnsurePublicLinks(ctx context.Context, c *Client, token string, project int, formIDs []string, publicURL, path string, wait time.Duration, out io.Writer) error {
+// own ODK account stays a Project Viewer and builds each URL on demand from
+// the form's enketoId, so nothing here waits for Enketo. Forms missing from
+// ODK are skipped with a warning.
+func EnsurePublicLinks(ctx context.Context, c *Client, token string, project int, formIDs []string, path string, out io.Writer) error {
 	links := map[string]PublicLink{}
 	for _, id := range formIDs {
 		formPath := fmt.Sprintf("/v1/projects/%d/forms/%s", project, url.PathEscape(id))
-		var form struct {
-			Name     string `json:"name"`
-			EnketoID string `json:"enketoId"`
+		code, b, err := c.do(ctx, "GET", formPath, token, nil)
+		if err != nil {
+			return err
 		}
-		found := true
-		for i := 0; ; i++ {
-			code, b, err := c.do(ctx, "GET", formPath, token, nil)
-			if err != nil {
-				return err
-			}
-			if code == http.StatusNotFound {
-				found = false
-				break
-			}
-			if code/100 != 2 {
-				return formErr("GET", formPath, code, b)
-			}
-			if err := json.Unmarshal(b, &form); err != nil {
-				return err
-			}
-			if form.EnketoID != "" || i == enketoPolls-1 {
-				break
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(wait):
-			}
-		}
-		if !found {
+		if code == http.StatusNotFound {
 			fmt.Fprintf(out, "[glowctl] WARNING: no student survey link for %s: not found in ODK\n", id)
 			continue
 		}
-		if form.EnketoID == "" {
-			fmt.Fprintf(out, "[glowctl] WARNING: no student survey link for %s: ODK has not registered it with Enketo yet; rerun glowctl install later\n", id)
-			continue
+		if code/100 != 2 {
+			return formErr("GET", formPath, code, b)
+		}
+		var form struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(b, &form); err != nil {
+			return err
 		}
 		var existing []struct {
 			DisplayName string `json:"displayName"`
@@ -109,7 +85,7 @@ func EnsurePublicLinks(ctx context.Context, c *Client, token string, project int
 		if title == "" {
 			title = id
 		}
-		links[id] = PublicLink{Title: title, URL: publicURL + "/-/" + form.EnketoID + "?st=" + url.QueryEscape(tok)}
+		links[id] = PublicLink{Title: title, Token: tok}
 	}
 	b, err := json.MarshalIndent(links, "", "  ")
 	if err != nil {

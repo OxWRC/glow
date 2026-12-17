@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { getSurveyLinks, ApiError, type SurveyLink } from "../lib/api";
+import { getSurveyLink, getSurveys, ApiError, type Survey } from "../lib/api";
 import { availableLocales, createI18n, type Locale } from "../lib/i18n";
 import { IdInput, IdText } from "../lib/components/IdText";
 import { isValid, normaliseId } from "../lib/studentIds";
@@ -31,7 +31,7 @@ function idOk(v: string, name: keyof typeof ID_LENGTHS): boolean {
 }
 
 type Result =
-  | { key: string; kind: "ok"; surveys: SurveyLink[] }
+  | { key: string; kind: "ok"; surveys: Survey[] }
   | { key: string; kind: "unknown" | "unavailable" };
 
 export function SurveysPage() {
@@ -82,7 +82,7 @@ function Surveys({ hash }: { hash: string }) {
   useEffect(() => {
     if (!ready) return;
     let stale = false;
-    getSurveyLinks(s)
+    getSurveys(s)
       .then((r) => !stale && setResult({ key, kind: "ok", surveys: r.surveys }))
       .catch(
         (e) =>
@@ -135,19 +135,13 @@ function Surveys({ hash }: { hash: string }) {
           {current?.kind === "ok" && (
             <ul aria-label={t("surveys.list")} className="mt-4 space-y-3">
               {current.surveys.map((x) => (
-                <li
+                <SurveyRow
                   key={x.form_id}
-                  className="flex items-center justify-between gap-4 rounded-md border border-gray-200 bg-white p-4"
-                >
-                  <span className="font-semibold">{x.title}</span>
-                  <a
-                    className="btn-primary"
-                    href={withPrefill(x.url, s, u)}
-                    aria-label={t("surveys.startNamed", { title: x.title })}
-                  >
-                    {t("surveys.start")}
-                  </a>
-                </li>
+                  survey={x}
+                  school={s}
+                  uid={u}
+                  t={t}
+                />
               ))}
             </ul>
           )}
@@ -219,5 +213,69 @@ function Surveys({ hash }: { hash: string }) {
         </form>
       )}
     </main>
+  );
+}
+
+/** One survey: fetches its own link so a slow or broken form holds up no other. */
+function SurveyRow({
+  survey,
+  school,
+  uid,
+  t,
+}: {
+  survey: Survey;
+  school: string;
+  uid: string;
+  t: ReturnType<typeof createI18n>["t"];
+}) {
+  const [tries, setTries] = useState(0);
+  // url null = unavailable; tagged with the try so a retry shows loading again.
+  const [link, setLink] = useState<{
+    tries: number;
+    title: string;
+    url: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let stale = false;
+    getSurveyLink(survey.form_id, school)
+      .then((r) => !stale && setLink({ tries, title: r.title, url: r.url }))
+      .catch(
+        () => !stale && setLink({ tries, title: survey.title, url: null }),
+      );
+    return () => {
+      stale = true;
+    };
+  }, [survey, school, tries]);
+
+  const current = link?.tries === tries ? link : null;
+  const title = current?.title ?? survey.title;
+  return (
+    <li className="flex items-center justify-between gap-4 rounded-md border border-gray-200 bg-white p-4">
+      <span className="font-semibold">{title}</span>
+      {current === null ? (
+        <span>{t("surveys.linkLoading")}</span>
+      ) : current.url !== null ? (
+        <a
+          className="btn-primary"
+          href={withPrefill(current.url, school, uid)}
+          aria-label={t("surveys.startNamed", { title })}
+        >
+          {t("surveys.start")}
+        </a>
+      ) : (
+        <span className="flex items-center gap-2">
+          <span>{t("surveys.linkUnavailable")}</span>
+          <button
+            type="button"
+            className="btn-secondary"
+            aria-label={t("surveys.retryNamed", { title })}
+            onClick={() => setTries((n) => n + 1)}
+          >
+            {t("surveys.retry")}
+          </button>
+        </span>
+      )}
+    </li>
   );
 }

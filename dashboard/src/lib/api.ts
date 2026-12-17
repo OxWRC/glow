@@ -881,22 +881,33 @@ export async function reserveStudentIdPrefix(
 
 // ─── Public surveys ──────────────────────────────────────────────────────────
 
-export interface SurveyLink {
+export interface Survey {
   form_id: string;
   title: string;
+}
+
+export interface SurveyListResponse {
+  school: string;
+  surveys: Survey[];
+}
+
+export interface SurveyLink extends Survey {
   url: string;
 }
 
-export interface SurveyLinksResponse {
-  school: string;
-  surveys: SurveyLink[];
+/** Unauthenticated. Sends only the school ID: student IDs never reach the API. */
+export async function getSurveys(school: string): Promise<SurveyListResponse> {
+  return apiFetch<SurveyListResponse>(
+    `/surveys?school=${encodeURIComponent(school)}`,
+  );
 }
 
-/** Unauthenticated. Sends only the school ID: student IDs never reach the API. */
-export async function getSurveyLinks(
+/** Unauthenticated; school ID and form ID only, like getSurveys. */
+export async function getSurveyLink(
+  formId: string,
   school: string,
-): Promise<SurveyLinksResponse> {
-  return apiFetch<SurveyLinksResponse>(
-    `/surveys?school=${encodeURIComponent(school)}`,
+): Promise<SurveyLink> {
+  return apiFetch<SurveyLink>(
+    `/surveys/${encodeURIComponent(formId)}/link?school=${encodeURIComponent(school)}`,
   );
 }

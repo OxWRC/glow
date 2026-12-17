@@ -4,20 +4,18 @@
   "path": "/surveys",
   "status": 200,
   "request_model": null,
-  "response_model": "SurveyLinksResponse",
+  "response_model": "SurveyListResponse",
   "request": null,
   "response": {
     "school": "K7MP",
     "surveys": [
       {
         "form_id": "demographics_questionnaire",
-        "title": "Demographics",
-        "url": "https://odk.example.org/-/AbC123?st=token1"
+        "title": "Demographics"
       },
       {
         "form_id": "bewell_questionnaire",
-        "title": "BeWell",
-        "url": "https://odk.example.org/-/DeF456?st=token2"
+        "title": "BeWell"
       }
     ]
   }

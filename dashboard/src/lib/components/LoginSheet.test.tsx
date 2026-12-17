@@ -12,7 +12,7 @@ const students = [
 ];
 const sheet = () => (
   <LoginSheet
-    schoolId="4K7Q2Z"
+    schoolId="K7MP"
     students={students}
     surveysUrl={URL_}
     generatedAt={new Date("2026-12-17T10:00:00Z")}
@@ -35,8 +35,8 @@ describe("LoginSheet", () => {
   });
 
   it("encodes the login in the QR without leaking the id into its label", () => {
-    expect(qrPayload(URL_, "4K7Q2Z", "7K3M9X")).toBe(
-      `${URL_}#school=4K7Q2Z&uid=7K3M9X`,
+    expect(qrPayload(URL_, "K7MP", "7K3M9X")).toBe(
+      `${URL_}#school=K7MP&uid=7K3M9X`,
     );
     render(sheet());
     const qrs = screen.getAllByRole("img");
@@ -44,7 +44,7 @@ describe("LoginSheet", () => {
     qrs.forEach((q, i) => {
       expect(q.getAttribute("aria-label")).not.toContain(students[i].id);
       expect(q.getAttribute("data-qr-value")).toBe(
-        `${URL_}#school=4K7Q2Z&uid=${students[i].id}`,
+        `${URL_}#school=K7MP&uid=${students[i].id}`,
       );
     });
   });
@@ -52,7 +52,7 @@ describe("LoginSheet", () => {
   it("shows header, instruction link and footer", () => {
     render(sheet());
     expect(screen.getByText(/GLOW Student Logins \(School Id:/)).toBeTruthy();
-    expect(screen.getByText("4K7Q2Z").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("K7MP").getAttribute("dir")).toBe("ltr");
     const link = screen.getByRole("link", { name: URL_ });
     expect(link.getAttribute("href")).toBe(URL_);
     expect(

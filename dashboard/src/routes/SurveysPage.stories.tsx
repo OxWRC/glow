@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { http, HttpResponse } from "msw";
+import { getExample } from "../lib/mocks/contractExamples";
+import { createHandlersFromExamples } from "../lib/mocks/handlersFromExamples";
 import { withApiResponses } from "../lib/mocks/storyHelpers";
 import { checkChar } from "../lib/studentIds";
 import { SurveysPage } from "./SurveysPage";
@@ -33,8 +36,11 @@ export const FromQrFragment: Story = {
   args: { hash: `#school=${SCHOOL.toLowerCase()}&uid=${UID}` },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    const links = await c.findAllByRole("link", { name: /^Start/ });
-    await expect(links).toHaveLength(2);
+    const links = await waitFor(async () => {
+      const l = c.getAllByRole("link", { name: /^Start/ });
+      await expect(l).toHaveLength(2);
+      return l;
+    });
     await expect(links[0]).toHaveAttribute(
       "href",
       expect.stringContaining(`d%5B%2Fdata%2Fuid%5D=${UID}`),
@@ -71,17 +77,58 @@ export const UnknownSchool: Story = {
   },
 };
 
-export const Unavailable: Story = {
+/** BeWell's link fails until Try again: its form wasn't ready with Enketo. */
+let bewellDown = true;
+export const OneLinkUnavailable: Story = {
   args: { hash: `#school=${SCHOOL}&uid=${UID}` },
   parameters: {
-    msw: withApiResponses({ "GET /surveys": "surveys.unavailable" }),
+    msw: {
+      handlers: [
+        http.get("/api/surveys/bewell_questionnaire/link", () => {
+          if (!bewellDown) return undefined; // fall through to the examples
+          const ex = getExample("surveys.link.unavailable")!;
+          return HttpResponse.json(ex.response, { status: ex.status });
+        }),
+        ...createHandlersFromExamples(),
+      ],
+    },
+  },
+  beforeEach: () => {
+    bewellDown = true;
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(await c.findByRole("alert")).toHaveTextContent(
-      "Surveys aren't available right now",
+    await expect(
+      await c.findByText("This link is currently unavailable."),
+    ).toBeVisible();
+    await expect(
+      await c.findByRole("link", { name: "Start Demographics" }),
+    ).toBeVisible();
+    bewellDown = false;
+    await userEvent.click(c.getByRole("button", { name: "Try again: BeWell" }));
+    await expect(
+      await c.findByRole("link", { name: "Start BeWell" }),
+    ).toBeVisible();
+  },
+};
+
+export const OdkDown: Story = {
+  args: { hash: `#school=${SCHOOL}&uid=${UID}` },
+  parameters: {
+    msw: withApiResponses({
+      "GET /surveys/{form_id}/link": "surveys.link.unavailable",
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() =>
+      expect(
+        c.getAllByText("This link is currently unavailable."),
+      ).toHaveLength(2),
     );
-    await expect(c.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(c.getByText("Demographics")).toBeVisible();
+    await expect(c.getByText("BeWell")).toBeVisible();
+    await expect(c.queryByRole("link", { name: /^Start/ })).toBeNull();
   },
 };
 

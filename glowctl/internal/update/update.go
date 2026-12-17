@@ -285,9 +285,9 @@ func syncForms(ctx context.Context, cfg *config.Config, sec state.Secrets, relea
 		step("published forms: %s", strings.Join(uploaded, ", "))
 	}
 	step("ensuring student survey links")
-	publicURL, surveyForms := state.ODKPublic(cfg)
-	return odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms, publicURL,
-		filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), 2*time.Second, out)
+	_, surveyForms := state.ODKPublic(cfg)
+	return odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms,
+		filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), out)
 }
 
 // runningHere refuses a release dir other than the running one: deployment.json

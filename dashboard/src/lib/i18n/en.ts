@@ -813,6 +813,9 @@ export const en = {
     startNamed: "Start {title}",
     change: "Use different IDs",
     retry: "Try again",
+    retryNamed: "Try again: {title}",
+    linkLoading: "Loading link…",
+    linkUnavailable: "This link is currently unavailable.",
     unknownSchool:
       "We don't recognise this school ID. Check it with your teacher.",
     unavailable: "Surveys aren't available right now. Please try again later.",

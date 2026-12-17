@@ -32,7 +32,8 @@ MODEL_MAP = {
     "VintageStatus": models.VintageStatus,
     "CountsResponse": models.CountsResponse,
     "StudentIdPrefixCreated": models.StudentIdPrefixCreated,
-    "SurveyLinksResponse": models.SurveyLinksResponse,
+    "SurveyListResponse": models.SurveyListResponse,
+    "SurveyLink": models.SurveyLink,
 }
 
 

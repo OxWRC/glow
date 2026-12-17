@@ -287,7 +287,7 @@ func TestProductionHappyPathOrder(t *testing.T) {
 	}
 	links, err := os.ReadFile(filepath.Join(e.st, "odk-public-links", "links.json"))
 	must(t, err)
-	if !strings.Contains(string(links), `"url": "https://odk.example.org/-/Eform_a?st=Tform_a"`) || strings.Contains(string(links), "form_missing") {
+	if !strings.Contains(string(links), `"token": "Tform_a"`) || strings.Contains(string(links), "form_missing") {
 		t.Fatalf("links.json:\n%s", links)
 	}
 	wantGets := "example.org/en/login api.example.org/health odk.example.org/"

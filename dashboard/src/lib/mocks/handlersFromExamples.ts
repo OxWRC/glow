@@ -6,7 +6,11 @@
  */
 
 import { http, HttpResponse, delay } from "msw";
-import { getExample, matchQueryExample } from "./contractExamples";
+import {
+  getExample,
+  getExamplesForEndpoint,
+  matchQueryExample,
+} from "./contractExamples";
 
 const API_BASE = "/api";
 
@@ -26,6 +30,8 @@ export interface ApiResponseConfig {
   "POST /demo/reset"?: string;
   "POST /schools/{school_id}/student-id-prefixes"?: string;
   "GET /surveys"?: string;
+  /** One example for every form; default: the 200 example for that form_id, else unavailable. */
+  "GET /surveys/{form_id}/link"?: string;
 }
 
 /**
@@ -172,6 +178,19 @@ export function createHandlersFromExamples(
       ),
     );
   }
+
+  const linkOverride = config["GET /surveys/{form_id}/link"];
+  handlers.push(
+    http.get(`${API_BASE}/surveys/:formId/link`, ({ params }) => {
+      const ex =
+        (linkOverride && getExample(linkOverride)) ||
+        getExamplesForEndpoint("GET", "/surveys/{form_id}/link").find(
+          (e) => e.status === 200 && e.response.form_id === params.formId,
+        ) ||
+        getExample("surveys.link.unavailable")!;
+      return HttpResponse.json(ex.response, { status: ex.status });
+    }),
+  );
 
   // Query handler (GET /query)
   const getQueryExampleId = config["GET /query"];

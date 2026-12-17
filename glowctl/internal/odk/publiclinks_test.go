@@ -16,12 +16,12 @@ import (
 
 // linkODK fakes the form and public-link endpoints of ODK Central.
 type linkODK struct {
-	mu      sync.Mutex
-	forms   map[string]string   // id -> enketoId ("" = not yet registered)
-	pending map[string]int      // id -> GETs before enketoId appears
-	links   map[string][]string // id -> JSON link objects
-	posts   []string
-	auth    []string
+	mu    sync.Mutex
+	forms map[string]string   // id -> enketoId ("" = not yet registered)
+	links map[string][]string // id -> JSON link objects
+	gets  map[string]int      // id -> form reads
+	posts []string
+	auth  []string
 }
 
 func (f *linkODK) server() *httptest.Server {
@@ -42,10 +42,7 @@ func (f *linkODK) server() *httptest.Server {
 		}
 		switch {
 		case r.Method == "GET" && sub == "":
-			if f.pending[id] > 0 {
-				f.pending[id]--
-				enketo = ""
-			}
+			f.gets[id]++
 			e := "null"
 			if enketo != "" {
 				e = fmt.Sprintf("%q", enketo)
@@ -80,8 +77,9 @@ func readLinks(t *testing.T, p string) map[string]PublicLink {
 
 func TestEnsurePublicLinks(t *testing.T) {
 	f := &linkODK{
-		forms:   map[string]string{"a": "ENKA", "b": "ENKB", "c": ""},
-		pending: map[string]int{"b": 2},
+		// c: not yet registered with Enketo; its token is recorded anyway (no polling).
+		forms: map[string]string{"a": "ENKA", "b": "ENKB", "c": ""},
+		gets:  map[string]int{},
 		links: map[string][]string{
 			// a: a revoked student link (token null), another name, then a live one to reuse.
 			"a": {`{"displayName":"GLOW students","token":null}`, `{"displayName":"Other","token":"x"}`, `{"displayName":"GLOW students","token":"live-a"}`},
@@ -92,20 +90,24 @@ func TestEnsurePublicLinks(t *testing.T) {
 	c := NewClientForBase(srv.URL, "odk.x")
 	p := filepath.Join(t.TempDir(), "links.json")
 	var out strings.Builder
-	err := EnsurePublicLinks(context.Background(), c, "TOK", 1, []string{"a", "b", "c", "missing"},
-		"https://odk.example.org:8443", p, 0, &out)
-	if err != nil {
+	if err := EnsurePublicLinks(context.Background(), c, "TOK", 1, []string{"a", "b", "c", "missing"}, p, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := readLinks(t, p)
 	want := map[string]PublicLink{
-		"a": {Title: "Title a", URL: "https://odk.example.org:8443/-/ENKA?st=live-a"},
-		"b": {Title: "Title b", URL: "https://odk.example.org:8443/-/ENKB?st=new-b"},
+		"a": {Title: "Title a", Token: "live-a"},
+		"b": {Title: "Title b", Token: "new-b"},
+		"c": {Title: "Title c", Token: "new-c"},
 	}
-	if len(got) != len(want) || got["a"] != want["a"] || got["b"] != want["b"] {
+	if len(got) != len(want) || got["a"] != want["a"] || got["b"] != want["b"] || got["c"] != want["c"] {
 		t.Fatalf("links = %+v", got)
 	}
-	if len(f.posts) != 1 || f.posts[0] != `b {"displayName":"GLOW students","once":false}` {
+	for _, id := range []string{"a", "b", "c"} {
+		if f.gets[id] != 1 {
+			t.Fatalf("form %s read %d times, want 1 (no polling)", id, f.gets[id])
+		}
+	}
+	if len(f.posts) != 2 || f.posts[0] != `b {"displayName":"GLOW students","once":false}` || !strings.HasPrefix(f.posts[1], "c ") {
 		t.Fatalf("posts = %v", f.posts)
 	}
 	for _, a := range f.auth {
@@ -113,10 +115,8 @@ func TestEnsurePublicLinks(t *testing.T) {
 			t.Fatalf("auth %q", a)
 		}
 	}
-	for _, s := range []string{"c: ODK has not registered it with Enketo", "missing: not found in ODK"} {
-		if !strings.Contains(out.String(), s) {
-			t.Errorf("output lacks %q:\n%s", s, out.String())
-		}
+	if !strings.Contains(out.String(), "missing: not found in ODK") {
+		t.Errorf("output lacks the missing-form warning:\n%s", out.String())
 	}
 	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o644 {
 		t.Fatalf("mode %v", fi.Mode())
@@ -124,13 +124,13 @@ func TestEnsurePublicLinks(t *testing.T) {
 
 	// Rerun reuses every link: no new public links.
 	f.posts = nil
-	if err := EnsurePublicLinks(context.Background(), c, "TOK", 1, []string{"a", "b"}, "https://odk.example.org", p, 0, io.Discard); err != nil {
+	if err := EnsurePublicLinks(context.Background(), c, "TOK", 1, []string{"a", "b"}, p, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.posts) != 0 {
 		t.Fatalf("rerun posted %v", f.posts)
 	}
-	if got := readLinks(t, p)["b"].URL; got != "https://odk.example.org/-/ENKB?st=new-b" {
-		t.Fatalf("rerun b = %q", got)
+	if got := readLinks(t, p)["b"]; got != want["b"] {
+		t.Fatalf("rerun b = %+v", got)
 	}
 }

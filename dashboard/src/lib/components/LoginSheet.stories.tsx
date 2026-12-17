@@ -12,7 +12,7 @@ const meta = {
   component: LoginSheet,
   parameters: { layout: "fullscreen" },
   args: {
-    schoolId: "4K7Q2Z",
+    schoolId: "K7MP",
     surveysUrl: "https://glow.example.org/en/surveys",
     generatedAt: new Date("2026-12-17T10:00:00Z"),
     students: many.slice(0, 3),

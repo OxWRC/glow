@@ -313,9 +313,9 @@ func Run(ctx context.Context, o Options) (err error) {
 			step("published forms: " + strings.Join(uploaded, ", "))
 		}
 		step("ensuring student survey links")
-		publicURL, surveyForms := state.ODKPublic(cfg)
-		err = odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms, publicURL,
-			filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), wait(2*time.Second), o.Out)
+		_, surveyForms := state.ODKPublic(cfg)
+		err = odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms,
+			filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), o.Out)
 	}
 	c.Logout(context.WithoutCancel(ctx), tok) //nolint:errcheck // best effort
 	if err != nil {
