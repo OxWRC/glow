@@ -266,6 +266,8 @@ def reserve_student_id_prefix(db: Session, school: School, user_id: int) -> str:
     same prefix hits the unique constraint; retry with a fresh count."""
     attempts = 5
     for attempt in range(attempts):
+        # shortcut: index = row count assumes prefix rows are never deleted
+        # (except by school cascade); use max index + 1 if a deletion path is added.
         prefix = check_digit.prefix_for_index(_count_prefixes(db, school.id))
         db.add(StudentIdPrefix(school_id=school.id, prefix=prefix, created_by=user_id))
         try:

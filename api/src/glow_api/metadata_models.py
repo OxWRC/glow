@@ -151,7 +151,11 @@ class StudentIdPrefix(Base):
     created_at = Column(
         UTCDateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
-    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # Null once the reserving user is deleted; the prefix row must stay, as
+    # the row count drives the next prefix.
+    created_by = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class School(Base):

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 
 from glow_api import database
 from glow_api.api_keys import issue_api_key
@@ -122,3 +122,19 @@ def test_migration_upgrades_and_downgrades(tmp_path):
 
     command.downgrade(cfg, "-1")
     assert "student_id_prefixes" not in inspect(create_engine(url)).get_table_names()
+
+
+def test_deleting_reserving_user_keeps_prefix_with_null_creator(
+    db_session, sample_user, sample_schools
+):
+    # SQLite ignores FKs by default; Postgres enforces them.
+    db_session.execute(text("PRAGMA foreign_keys=ON"))
+    database.reserve_student_id_prefix(
+        db_session, sample_schools[FOCUS], sample_user.id
+    )
+
+    db_session.delete(sample_user)
+    db_session.commit()
+
+    [row] = db_session.query(StudentIdPrefix).all()
+    assert row.created_by is None
