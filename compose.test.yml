@@ -99,8 +99,9 @@ services:
           fi
           sleep 2
         done
-        # Wipe + re-seed: School records from the ODK-seeded data (one per
-        # distinct raw "school" value, keyed by odk_school_id) plus `admin`.
+        # Wipe + re-seed: one School per school ID in the ODK-seeded data
+        # (keyed by odk_school_id, named from the demo seed plan, so
+        # GLOW_CONNECTED_SCHOOL matches) plus `admin`.
         glow-api demo reset
         # Focus School Academy / Neighbouring School get generated school IDs that
         # match no ODK data -- they exercise the "school onboarded in

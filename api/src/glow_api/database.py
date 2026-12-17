@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from glow_api import check_digit
+from glow_api.demo_schools import demo_school_name
 from glow_api.metadata_models import (
     ApiKey,
     School,
@@ -504,7 +505,8 @@ def sync_schools(
 
 
 def seed_demo(db: Session, df: pd.DataFrame) -> None:
-    """Reset to the demo state: only schools from df, one `admin` user."""
+    """Reset to the demo state: one school per school ID in df, named from
+    the demo seed plan, and one `admin` user."""
     try:
         for table in (
             ApiKey.__table__,
@@ -519,7 +521,10 @@ def seed_demo(db: Session, df: pd.DataFrame) -> None:
             raise ValueError("DataFrame does not contain 'school' column")
         for odk_school_id in sorted(df["school"].dropna().unique()):
             create_demo_school(
-                db, name=odk_school_id, odk_school_id=odk_school_id, commit=False
+                db,
+                name=demo_school_name(odk_school_id),
+                odk_school_id=odk_school_id,
+                commit=False,
             )
         sync_schools(db, rng=random.Random(0), commit=False)
         create_user(db, username="admin", is_admin=True, commit=False)
