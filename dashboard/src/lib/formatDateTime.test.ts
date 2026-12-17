@@ -39,4 +39,8 @@ describe("formatDateTime", () => {
   it("returns unparseable input unchanged", () => {
     expect(formatDateTime("not a date", "en")).toBe("not a date");
   });
+
+  it("renders only the date when dateOnly is set", () => {
+    expect(formatDateTime(ISO, "en", "UTC", true)).toBe("Oct 7, 2026");
+  });
 });

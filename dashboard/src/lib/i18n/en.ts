@@ -785,6 +785,17 @@ export const en = {
     exporting: "Downloading…",
     exportFailed: "Export failed: {error}",
   },
+  loginSheet: {
+    title: "GLOW Student Logins (School Id: {schoolId})",
+    instructions:
+      "Students should enter the school id and their own student id in {link}. The school and student ids must be the same each year the survey is completed.",
+    consent: "Parental consent",
+    qrLabel: "QR code that opens the survey login for {name}",
+    generated: "Generated {date}",
+    warning: "PLEASE DO NOT SEND THIS DOCUMENT TO WRC",
+    print: "Save as PDF / Print",
+    cards: "Student logins",
+  },
 } as const;
 
 export type Messages = typeof en;

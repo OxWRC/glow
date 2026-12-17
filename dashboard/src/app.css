@@ -121,3 +121,112 @@
     @apply text-lg font-medium text-gray-700;
   }
 }
+
+/* Printable student login sheet (LoginSheet). A4, two columns of cards. */
+.login-sheet {
+  background: #fff;
+  color: #111;
+}
+.login-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.login-table td {
+  padding: 0;
+}
+.login-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-bottom: 1px solid #111;
+  padding-bottom: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.login-instructions {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  margin-bottom: 0.5rem;
+}
+.login-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.login-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px dashed #777;
+  break-inside: avoid;
+}
+.login-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+.login-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.login-id {
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+}
+.login-consent {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.login-box {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1.2px solid #111;
+}
+.login-qr {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  display: block;
+}
+.login-footer {
+  font-size: 0.7rem;
+  border-top: 1px solid #111;
+  margin-top: 0.5rem;
+  padding-top: 0.25rem;
+}
+.login-alphabet {
+  text-align: center;
+  letter-spacing: 0.15em;
+  margin-bottom: 0.25rem;
+}
+.login-footer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.login-footer-row strong {
+  color: #b00;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  .login-print-button {
+    display: none !important;
+  }
+  .login-table thead {
+    display: table-header-group;
+  }
+  .login-table tfoot {
+    display: table-footer-group;
+  }
+}
