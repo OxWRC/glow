@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "GLOW ID";
+  src: url("./assets/fonts/AtkinsonHyperlegibleMono-Regular.woff2")
+    format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GLOW ID";
+  src: url("./assets/fonts/AtkinsonHyperlegibleMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
+  --font-id: "GLOW ID", ui-monospace, monospace;
+
   --color-brand-50: #eef4fa;
   --color-brand-100: #d3e2f0;
   --color-brand-500: #2f6aa3;

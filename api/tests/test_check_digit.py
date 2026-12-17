@@ -70,3 +70,10 @@ def test_random_code_shape():
     assert len(code) == 6
     assert set(code) <= set(ALPHABET)
     assert is_valid(code)
+
+
+def test_dashboard_vectors_match():
+    root = Path(__file__).parent.parent.parent
+    dashboard = root / "dashboard" / "src" / "lib" / "checkDigitVectors.json"
+    shared = root / "api" / "examples" / "check_digit_vectors.json"
+    assert json.loads(dashboard.read_text()) == json.loads(shared.read_text())
