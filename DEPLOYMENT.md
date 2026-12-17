@@ -74,7 +74,7 @@ Edit `glow.env` in the release directory. One `KEY=VALUE` per line. Comments go 
 | `GLOW_STATE_DIR` | `/var/lib/glow` (`/var/lib/glow-<instance>` with `GLOW_INSTANCE`) | Persistent state: databases (including the audit log), ODK secrets, generated secrets, vintages, certificates. |
 | `GLOW_BACKUP_PATH` | none (required unless demo) | Existing, writable directory for the backup repository. Use a different disk from `GLOW_STATE_DIR`. Each instance needs its own: two stacks must never share a backup path. |
 | `GLOW_PERIOD_TIMEZONE` | `Europe/London` | IANA timezone of the school calendar. See [Time handling](#time-handling). |
-| `GLOW_ODK_PUBLIC_URL` | `https://odk.<domain>` | Browser-facing ODK Central URL used in the student survey links on the public `/surveys` page. |
+| `GLOW_ODK_PUBLIC_URL` | `https://odk.<domain>`, plus `:<GLOW_HTTPS_PORT>` when that is not 443 (and `GLOW_TLS_MODE` is not `off`) | Browser-facing ODK Central URL used in the student survey links on the public `/surveys` page. `install` and `update` create the links with the ODK admin account and write them to `GLOW_STATE_DIR/odk-public-links/links.json` for the API. |
 | `GLOW_SURVEY_FORM_IDS` | `demographics_questionnaire,bewell_questionnaire,phq9_questionnaire` | Comma-separated ODK form IDs offered to students on `/surveys`, in order. |
 | `GLOW_SMTP_HOST` | empty | Mail relay for ODK Central and GLOW (API key claim links). Empty disables email: ODK can't send mail and admins can't issue API keys. Ignored in demo mode, which uses a built-in inbox at `<domain>/mail/`. |
 | `GLOW_SMTP_PORT` | `587` | SMTP port. |
@@ -217,6 +217,8 @@ sudo ./glowctl restore --from /path/to/backup-copy --key-file /root/glow-backup.
 
 Offline (no GitHub or GHCR, for example a disaster restore onto a new server): unpack the release and add `--bundle /path/to/bundle-dir` (see [Offline install](#offline-install)). The images are loaded from the bundle before the key check, so `restore` needs no registry.
 
+Backups do not hold the student survey links file (`GLOW_STATE_DIR/odk-public-links/links.json`). After a restore, run `sudo ./glowctl install --admin-email <an existing GLOW admin>` from the release directory: it is idempotent and rewrites the file to match the restored ODK database.
+
 On a server that already holds live data, `restore` refuses unless you add `--force`. It then replaces the data and keeps the originals as `*.pre-restore`. Delete those once you are satisfied. `restore` must run as root.
 
 If `GLOW_BACKUP_PATH` on the restored server holds a different repository from the restored key, `restore` warns that backups will fail. Point `GLOW_BACKUP_PATH` at a repository for this key, or empty it.
@@ -264,7 +266,7 @@ To reset an existing deployment (a fresh install needs none of this):
 
 Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `GLOW_STATE_DIR`, and the Compose project is `glow` (`glow-<instance>` if you set `GLOW_INSTANCE`).
 
-1. Optional record: `sudo ./glowctl backup`.
+1. Take a record backup and check that it worked before you delete anything: `sudo ./glowctl backup` must exit without an error, and `sudo ./glowctl status` must then show the last backup as OK. This backup is the only copy of the old data. If it fails, fix the cause and rerun it; do not go on to step 3.
 2. Stop the stack. `glowctl` has no stop command, so run Compose the way it does, from the release directory (`/opt/glow/current`):
 
    ```bash
@@ -273,26 +275,37 @@ Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `
    ```
 
    (For a demo, add `-f compose.yml -f compose.demo.yml`.)
-3. Delete the databases and the published-forms record, as root:
+3. Delete the databases and the published-forms record, and move the old vintages aside, as root:
 
    ```bash
    sudo rm -rf /var/lib/glow/glow-postgres /var/lib/glow/odk-postgres /var/lib/glow/odk-forms-state.json
+   sudo mv /var/lib/glow/vintages /var/lib/glow/vintages.pre-0.7
    ```
 
-   `odk-forms-state.json` matters: `install` skips any form whose hash matches it, so leaving it would not republish the forms into the empty ODK database. Keep `secrets.env`, `odk-secrets`, `glow.env` and `caddy-data` (certificates) untouched. Vintages are kept too; they are old releases of the old data.
-4. Get onto 0.7.0. `glowctl install` has no version option: it installs the release directory it runs from. Download and unpack the v0.7.0 release as a sibling of the old one (see [Download and verify](#download-and-verify)), copy your `glow.env` into it, then run `install` from there:
+   `odk-forms-state.json` matters: `install` skips any form whose hash matches it, so leaving it would not republish the forms into the empty ODK database. The vintages matter too: `/query` and `/export` serve the newest vintage on disk, so old ones would keep serving the old students. `install` creates an empty `vintages` directory. `vintages.pre-0.7` holds identifiable old data: delete it (`sudo rm -rf /var/lib/glow/vintages.pre-0.7`) once you no longer need it, since the step 1 backup holds a copy. Keep `secrets.env`, `odk-secrets`, `glow.env` and `caddy-data` (certificates) untouched.
+4. Get the v0.7.0 release. `glowctl install` has no version option: it installs the release directory it runs from. Download and unpack the v0.7.0 release as a sibling of the old one (see [Download and verify](#download-and-verify)) and copy your `glow.env` into it:
 
    ```bash
    cd /opt/glow/glow-v0.7.0
    cp ../current/glow.env .
+   ```
+
+   If the defaults for the student survey links do not suit, add `GLOW_ODK_PUBLIC_URL` and `GLOW_SURVEY_FORM_IDS` to this `glow.env` now (see [Configure `glow.env`](#configure-glowenv)). Older `glowctl` versions reject these keys, so add them only to the 0.7.0 copy.
+5. Run `install` from the new release directory:
+
+   ```bash
    sudo ./glowctl install --admin-email you@example.org
    ```
 
-   Add `--bundle DIR` for an offline install. `install` is idempotent: it moves `current` to the new release, starts empty databases (migrations run on API start), recreates the ODK accounts and project, publishes the forms, ensures the first GLOW admin and takes a first backup. Do not use `glowctl update` here: it assumes a healthy running stack and its rollback snapshot would restore old data.
-5. Recreate other users: `sudo ./glowctl users add ...` and `users grant ...` (see [First admin and users](#first-admin-and-users)).
-6. Create the schools first; the API generates each school ID. There is no dashboard form for it: use the CLI (`docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api schools create "<name>"`, from `/opt/glow/current`) or `POST /admin/schools`.
-7. Then link school users to those schools (`glowctl users grant <email> --school "<name>"`). School users sign in and use "Generate student logins" (`/<locale>/generate-student-logins`) to reserve a student ID prefix and print logins; students open the public `/<locale>/surveys` page and pick their school.
-8. Add `GLOW_ODK_PUBLIC_URL` and `GLOW_SURVEY_FORM_IDS` to `glow.env` if the defaults do not suit (see [Configure `glow.env`](#configure-glowenv)); do this before step 4.
+   Add `--bundle DIR` for an offline install. `install` is idempotent: it moves `current` to the new release, starts empty databases (migrations run on API start), recreates the ODK accounts and project, publishes the forms, creates the student survey links, ensures the first GLOW admin and takes a first backup. If it warns that a form has no student survey link yet (ODK had not finished registering it with Enketo), rerun the same command a few minutes later. Do not use `glowctl update` here: it assumes a healthy running stack and its rollback snapshot would restore old data.
+6. Recreate other users: `sudo ./glowctl users add ...` and `users grant ...` (see [First admin and users](#first-admin-and-users)).
+7. Create the schools first; the API generates each school ID. There is no dashboard form for it: use the CLI (`docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api schools create "<name>"`, from `/opt/glow/current`) or `POST /admin/schools`.
+8. Then link school users to those schools (`glowctl users grant <email> --school "<name>"`). School users sign in and use "Generate student logins" (`/<locale>/generate-student-logins`) to reserve a student ID prefix and print logins; students open the public `/<locale>/surveys` page and pick their school.
+9. Until the first vintage of the new data exists, `/query` and `/export` answer 503 ("No vintage available yet"). The API cuts one monthly; to cut one as soon as the first 0.7 submissions have arrived, run from `/opt/glow/current`:
+
+   ```bash
+   docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api vintages cut
+   ```
 
 Demo deployments: the ODK seed dump (`odk-central/postgres/seed/dev-seed.dump`) was not regenerated for 0.7, so the demo shows no data under the new IDs until it is rebuilt with `scripts/odk/generate_seed_dump.sh` (a long job, about 70 minutes).
 
