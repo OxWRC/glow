@@ -371,6 +371,34 @@ def test_public_link_failure_cached_briefly_then_retried(client, monkeypatch, fa
     assert client.get_public_form_link("f1")[1].endswith("/-/EID?st=T")
 
 
+def test_public_link_follows_a_rewritten_links_file(client, monkeypatch, tmp_path):
+    path = _links_file(monkeypatch, tmp_path, '{"f1": {"title": "T", "token": "OLD"}}')
+    _link_client(client, monkeypatch, [])
+    assert client.get_public_form_link("f1")[1].endswith("st=OLD")
+    path.write_text('{"f1": {"title": "T", "token": "NEW"}}')  # still inside the TTL
+    assert client.get_public_form_link("f1")[1].endswith("st=NEW")
+
+
+def test_public_link_fallback_warns_once_without_tracebacks(
+    client, monkeypatch, tmp_path, caplog
+):
+    import glow_api.odk_client as mod
+    from glow_api.settings import settings
+
+    monkeypatch.setattr(mod, "_warned_missing_links_file", False)
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(tmp_path / "no.json"))
+    now = [1000.0]
+    client._clock = lambda: now[0]
+    _link_client(client, monkeypatch, [], form_error=requests.HTTPError("403"))
+    for _ in range(3):
+        with pytest.raises(requests.HTTPError):
+            client.get_public_form_link("f1")
+        now[0] += 31
+    warnings = [r for r in caplog.records if "links file" in r.getMessage()]
+    assert len(warnings) == 1
+    assert not any(r.exc_info for r in caplog.records)
+
+
 def test_read_public_links_file(monkeypatch, tmp_path):
     from glow_api.odk_client import read_public_links
     from glow_api.settings import settings

@@ -22,12 +22,14 @@ logger = logging.getLogger(__name__)
 PUBLIC_LINK_NAME = "GLOW students"
 LINK_SUCCESS_TTL = 3600.0
 LINK_FAILURE_TTL = 30.0
+_warned_missing_links_file = False
 
 
 def read_public_links() -> Optional[dict[str, dict[str, str]]]:
     """glowctl's {form_id: {title, token}} file, or None when there is none (dev).
 
-    Re-read on every call: glowctl rewrites it atomically on install/update.
+    Not cached here: callers read it per call, and glowctl rewrites it
+    atomically on install/update.
     """
     path = settings.ODK_PUBLIC_LINKS_FILE
     if not path or not os.path.exists(path):
@@ -71,8 +73,10 @@ class ODKClient:
         self.password = password
         self.project_id = project_id
         self.verify_ssl = verify_ssl
-        # form_id -> (expires_at, (title, url) or None for a recent failure)
-        self._public_links: dict[str, tuple[float, Optional[tuple[str, str]]]] = {}
+        # form_id -> (expires_at, file token, (title, url) or None for a recent failure)
+        self._public_links: dict[
+            str, tuple[float, Optional[str], Optional[tuple[str, str]]]
+        ] = {}
         self._clock = time.monotonic
 
         # ODK's nginx routes by server_name; anything else hits its 421 catch-all.
@@ -152,24 +156,39 @@ class ODKClient:
         shortcut: in-memory, per-process cache, move to a shared store if the
         API runs more than one worker.
         """
+        global _warned_missing_links_file
         now = self._clock()
+        links_file = read_public_links()  # every call: a rewrite must win
+        token = (links_file or {}).get(form_id, {}).get("token")
+        no_file = links_file is None and bool(settings.ODK_PUBLIC_LINKS_FILE)
+        if no_file and not _warned_missing_links_file:
+            _warned_missing_links_file = True
+            logger.warning(
+                "Survey links file %s is missing (rerun glowctl install); "
+                "falling back to live /public-links lookups, which a Viewer can't do",
+                settings.ODK_PUBLIC_LINKS_FILE,
+            )
         hit = self._public_links.get(form_id)
-        if hit and hit[0] > now:
-            if hit[1] is None:
+        if hit and hit[0] > now and hit[1] == token:
+            if hit[2] is None:
                 raise RuntimeError(f"Public link for {form_id} recently failed")
-            return hit[1]
+            return hit[2]
         try:
-            result = self._resolve_public_link(form_id)
-        except Exception:
-            logger.exception("Could not resolve survey link for form %s", form_id)
-            self._public_links[form_id] = (now + LINK_FAILURE_TTL, None)
+            result = self._resolve_public_link(form_id, links_file)
+        except Exception as err:
+            if no_file:
+                logger.warning("Could not resolve survey link for %s: %s", form_id, err)
+            else:
+                logger.exception("Could not resolve survey link for form %s", form_id)
+            self._public_links[form_id] = (now + LINK_FAILURE_TTL, token, None)
             raise
-        self._public_links[form_id] = (now + LINK_SUCCESS_TTL, result)
+        self._public_links[form_id] = (now + LINK_SUCCESS_TTL, token, result)
         return result
 
-    def _resolve_public_link(self, form_id: str) -> tuple[str, str]:
+    def _resolve_public_link(
+        self, form_id: str, links_file: Optional[dict[str, dict[str, str]]]
+    ) -> tuple[str, str]:
         form_url = f"{self.base_url}/v1/projects/{self.project_id}/forms/{form_id}"
-        links_file = read_public_links()
         token = (links_file or {}).get(form_id, {}).get("token")
         if links_file is not None and not token:
             # Listing/creating links needs Project Manager; the API is a Viewer.

@@ -1,6 +1,8 @@
 """Public /surveys: per-school survey list and per-survey links, no auth, no
 student ID."""
 
+import json
+
 import pytest
 
 from glow_api.data import get_odk_client
@@ -129,3 +131,15 @@ def test_survey_form_ids_parse_from_comma_env(monkeypatch):
 
     monkeypatch.setenv("GLOW_SURVEY_FORM_IDS", "a, b")
     assert Settings().SURVEY_FORM_IDS == ["a", "b"]
+
+
+def test_non_object_links_entry_falls_back_to_the_form_id(
+    client, no_odk, monkeypatch, tmp_path
+):
+    path = tmp_path / "links.json"
+    first = settings.SURVEY_FORM_IDS[0]
+    path.write_text(json.dumps({first: "x"}))
+    monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(path))
+    response = client.get("/surveys", params={"school": SCHOOL})
+    assert response.status_code == 200
+    assert response.json()["surveys"][0]["title"] == first

@@ -151,6 +151,7 @@ describe("SurveysPage", () => {
     expect(note.closest("[aria-live]")?.getAttribute("aria-live")).toBe(
       "polite",
     );
+    expect(within(row).getByText("Try again in a minute.")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Start Demographics" }),
     ).toBeTruthy();

@@ -267,6 +267,7 @@ function SurveyRow({
         ) : (
           <span className="flex items-center gap-2">
             <span>{t("surveys.linkUnavailable")}</span>
+            <span>{t("surveys.linkUnavailableHint")}</span>
             <button
               type="button"
               className="btn-secondary"

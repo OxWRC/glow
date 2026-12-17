@@ -323,3 +323,32 @@ def test_reapply_redoes_a_poll_split_with_the_old_known_set(monkeypatch):
 
     assert list(store.frame()["uid"]) == ["N:S1", "N:S2"]
     assert store.unknown_schools() == {}
+
+
+def test_poll_resplits_when_a_reapply_finished_during_its_split(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    newer = pd.DataFrame(
+        {
+            "uid": ["N:S1", "N:S2"],
+            "school": ["AAAAA1", "BBBBB2"],
+            "period_id": ["2026-01"] * 2,
+        }
+    )
+    real_split = counts_module.split_unknown_schools
+    landed = []
+
+    def split_then_reapply(frame, ids):
+        result = real_split(frame, ids)
+        if not landed:  # the poll loaded the old known set; a whole reapply lands
+            landed.append(True)
+            known.add("BBBBB2")
+            store.reapply()
+        return result
+
+    monkeypatch.setattr(counts_module, "split_unknown_schools", split_then_reapply)
+    store._set_combined(newer)
+
+    assert list(store.frame()["uid"]) == ["N:S1", "N:S2"]
+    assert store.unknown_schools() == {}

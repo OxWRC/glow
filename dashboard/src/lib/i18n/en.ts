@@ -816,6 +816,7 @@ export const en = {
     retryNamed: "Try again: {title}",
     linkLoading: "Loading link…",
     linkUnavailable: "This link is currently unavailable.",
+    linkUnavailableHint: "Try again in a minute.",
     unknownSchool:
       "We don't recognise this school ID. Check it with your teacher.",
     unavailable: "Surveys aren't available right now. Please try again later.",

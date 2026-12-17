@@ -24,6 +24,10 @@ def _known_school(db: Session, school: str) -> str:
     return school_id
 
 
+def _title(entry: object) -> str:
+    return entry.get("title", "") if isinstance(entry, dict) else ""
+
+
 @router.get("", response_model=SurveyListResponse)
 def get_surveys(
     school: str = Query(...), db: Session = Depends(get_db)
@@ -41,7 +45,7 @@ def get_surveys(
     return SurveyListResponse(
         school=school_id,
         surveys=[
-            Survey(form_id=f, title=links.get(f, {}).get("title") or f)
+            Survey(form_id=f, title=_title(links.get(f)) or f)
             for f in settings.SURVEY_FORM_IDS
         ],
     )

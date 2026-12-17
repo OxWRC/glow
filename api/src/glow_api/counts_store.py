@@ -87,8 +87,18 @@ class CountsStore:
             return combined
 
     def _set_combined(self, combined: pd.DataFrame) -> None:
-        """Hold the all-schools frame and derive the served one from it."""
-        kept, unknown = split_unknown_schools(combined, load_known_school_ids())
+        """Hold the all-schools frame and derive the served one from it. A
+        reapply that finished since the known set was loaded means it is
+        stale: split again."""
+        for _ in range(REAPPLY_TRIES):
+            with self._lock:
+                generation = self._generation
+            kept, unknown = split_unknown_schools(combined, load_known_school_ids())
+            with self._lock:
+                if self._generation == generation:
+                    break
+        else:
+            logger.warning("Counts poll kept losing to reapplies; next poll will fix")
         with self._lock:
             self._combined = combined
             self._frame = kept
@@ -107,6 +117,7 @@ class CountsStore:
                 if self._generation == generation:
                     self._frame = kept
                     self._unknown = unknown
+                    self._generation += 1  # polls mid-split hold a stale known set
                     return
         logger.warning("Counts reapply kept losing to polls; next poll will fix it")
 
