@@ -274,6 +274,28 @@ export const contractExamplesData = [
     },
   },
   {
+    id: "admin.unknown-schools.list",
+    method: "GET",
+    path: "/admin/unknown-schools",
+    status: 200,
+    request_model: null,
+    response_model: "UnknownSchoolsResponse",
+    request: null,
+    response: {
+      total: 14,
+      schools: [
+        {
+          odk_school_id: "K7Q2M9",
+          count: 11,
+        },
+        {
+          odk_school_id: "",
+          count: 3,
+        },
+      ],
+    },
+  },
+  {
     id: "admin.vintages.created",
     method: "POST",
     path: "/admin/vintages",

@@ -697,3 +697,30 @@ def test_admin_create_user_duplicate_email_conflicts(admin_client):
     assert first.status_code == status.HTTP_201_CREATED
     second = admin_client.post("/admin/users", json={"email": "DUP@school.org"})
     assert second.status_code == status.HTTP_409_CONFLICT
+
+
+def test_admin_unknown_schools_endpoint(admin_client):
+    from glow_api.counts_store import get_counts_store
+    from glow_api.main import app
+
+    store = app.dependency_overrides[get_counts_store]()
+    store._unknown = {"BBBBB2": 2, "": 5}
+
+    response = admin_client.get("/admin/unknown-schools")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 7,
+        "schools": [
+            {"odk_school_id": "", "count": 5},
+            {"odk_school_id": "BBBBB2", "count": 2},
+        ],
+    }
+
+
+def test_unknown_schools_refused_to_school_user(client):
+    assert client.get("/admin/unknown-schools").status_code == 403
+
+
+def test_unknown_schools_requires_authentication(auth_client):
+    assert auth_client.get("/admin/unknown-schools").status_code == 401

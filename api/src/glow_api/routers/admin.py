@@ -30,6 +30,7 @@ from glow_api.database import (
     update_school,
     update_user,
 )
+from glow_api.counts_store import CountsStore, get_counts_store
 from glow_api.data import DataStore, get_datastore
 from glow_api.metadata_models import ApiKey, AuditEvent
 from glow_api.models import (
@@ -41,6 +42,7 @@ from glow_api.models import (
     SchoolUpdate,
     UserCreate,
     UserRead,
+    UnknownSchoolsResponse,
     UserUpdate,
     VintageRead,
 )
@@ -540,4 +542,18 @@ def export_audit_events(
         (AuditEventRead.model_validate(r).model_dump_json() + "\n" for r in rows),
         media_type="application/x-ndjson",
         headers={"Content-Disposition": f'attachment; filename="audit-{stamp}.jsonl"'},
+    )
+
+
+@router.get("/unknown-schools", response_model=UnknownSchoolsResponse)
+def unknown_schools(
+    _: UserRead = Depends(_require_admin),
+    counts: CountsStore = Depends(get_counts_store),
+) -> UnknownSchoolsResponse:
+    """Submissions dropped at the last poll for naming a school that does not
+    exist, biggest first - typically a mistyped school ID."""
+    tally = sorted(counts.unknown_schools().items(), key=lambda kv: -kv[1])
+    return UnknownSchoolsResponse(
+        total=sum(n for _, n in tally),
+        schools=[{"odk_school_id": s, "count": n} for s, n in tally],
     )

@@ -93,6 +93,9 @@ def _audit_system_db(db_engine, monkeypatch):
         "SessionLocal",
         sessionmaker(autocommit=False, autoflush=False, bind=db_engine),
     )
+    from glow_api import known_schools
+
+    monkeypatch.setattr(known_schools, "SessionLocal", audit.SessionLocal)
 
 
 @pytest.fixture(scope="function")
@@ -154,7 +157,7 @@ def admin_user(db_session, sample_schools):
 
 
 @pytest.fixture(scope="function")
-def sample_df():
+def sample_df(sample_schools):
     df = _make_df(SAMPLE_CSV)
     # Compute derived scores like the real DataStore does
     mock_client = MockODKClient()
@@ -211,7 +214,7 @@ def _make_mock_datastore(df: pd.DataFrame, metadata: dict = None) -> DataStore:
 def _make_counts_store(df: pd.DataFrame) -> CountsStore:
     """A CountsStore holding df's uid/school/period_id, as the slim poll would."""
     store = CountsStore(odk_client=MockODKClient(), refresh_hours=0)
-    store._frame = df.reindex(columns=["uid", "school", "period_id"])
+    store._combined = store._frame = df.reindex(columns=["uid", "school", "period_id"])
     return store
 
 

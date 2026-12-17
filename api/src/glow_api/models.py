@@ -270,6 +270,19 @@ class VintageRead(BaseModel):
     created_by_username: Optional[str] = None
 
 
+class UnknownSchool(BaseModel):
+    odk_school_id: str
+    count: int
+
+
+class UnknownSchoolsResponse(BaseModel):
+    """Submissions dropped for naming a school with no School row. Counts are
+    rows, never students; no student IDs appear."""
+
+    total: int
+    schools: list[UnknownSchool]
+
+
 class AuditEventRead(BaseModel):
     id: int
     ts: AwareDatetime

@@ -5,6 +5,7 @@ import threading
 import pandas as pd
 import pytest
 
+from glow_api.database import create_demo_school
 import glow_api.data as data_module
 from glow_api.data import DataStore
 from glow_api.settings import settings
@@ -247,6 +248,12 @@ class TestComputeDerivedScores:
 
 class TestDataStore:
     """Test the DataStore class functionality."""
+
+    @pytest.fixture(autouse=True)
+    def _school_a(self, db_session):
+        create_demo_school(
+            db_session, name="School A", odk_school_id="SCHOOL A", commit=True
+        )
 
     def test_init(self):
         """Test DataStore initialization."""

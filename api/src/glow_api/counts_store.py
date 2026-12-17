@@ -21,6 +21,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from glow_api import audit
 from glow_api.data import get_odk_client
+from glow_api.known_schools import load_known_school_ids, split_unknown_schools
 from glow_api.normalization import normalize_submissions
 from glow_api.odk_client import ODKClient
 from glow_api.settings import settings
@@ -47,7 +48,9 @@ class CountsStore:
         self._odk_client = odk_client
         self._refresh_hours = refresh_hours
         self._cache_path = cache_path
-        self._frame = pd.DataFrame(columns=_COLUMNS)
+        self._combined = pd.DataFrame(columns=_COLUMNS)  # every school, as polled
+        self._frame = pd.DataFrame(columns=_COLUMNS)  # known schools only
+        self._unknown: dict[str, int] = {}
         self._etags: dict[str, Optional[str]] = {}
         self._form_frames: dict[str, pd.DataFrame] = {}
         self._lock = threading.Lock()
@@ -81,6 +84,29 @@ class CountsStore:
             log_data["row_count"] = len(combined)
             return combined
 
+    def _set_combined(self, combined: pd.DataFrame) -> None:
+        """Hold the all-schools frame and derive the served one from it."""
+        kept, unknown = split_unknown_schools(combined, load_known_school_ids())
+        with self._lock:
+            self._combined = combined
+            self._frame = kept
+            self._unknown = unknown
+
+    def reapply(self) -> None:
+        """Re-split the held rows, after schools were added or removed."""
+        self._set_combined(self.all_frame())
+
+    def all_frame(self) -> pd.DataFrame:
+        """Every school's rows, unknown included: demo seeding creates schools
+        from these."""
+        with self._lock:
+            return self._combined.copy()
+
+    def unknown_schools(self) -> dict[str, int]:
+        """{purported school id: rows dropped} as of the last refresh."""
+        with self._lock:
+            return dict(self._unknown)
+
     @staticmethod
     def _slim(frame: pd.DataFrame) -> pd.DataFrame:
         if frame.empty:
@@ -100,9 +126,8 @@ class CountsStore:
             )
             audit.record_system("system:poll", "data.poll_failed", error=str(exc))
             return
-        with self._lock:
-            previous_rows = len(self._frame)
-            self._frame = frame
+        previous_rows = len(self._combined)
+        self._set_combined(frame)
         self._save_cache(frame)
         if len(frame) > previous_rows:
             audit.record_system(
@@ -132,8 +157,7 @@ class CountsStore:
         except Exception:
             logger.exception("Failed to load counts cache")
             return False
-        with self._lock:
-            self._frame = frame.reindex(columns=_COLUMNS)
+        self._set_combined(frame.reindex(columns=_COLUMNS))
         return True
 
     def frame(self) -> pd.DataFrame:
@@ -141,11 +165,11 @@ class CountsStore:
             return self._frame.copy()
 
     def ensure_loaded(self) -> pd.DataFrame:
-        """One-shot (CLI) access: what's in memory, else the cache, else a
-        poll now."""
-        if self.frame().empty and not self._load_cache():
+        """One-shot (CLI) access, for seeding demo schools so unfiltered by
+        school: what's in memory, else the cache, else a poll now."""
+        if self.all_frame().empty and not self._load_cache():
             self.refresh()
-        return self.frame()
+        return self.all_frame()
 
     def startup(self) -> None:
         """Serve the cache, poll in the background, then every refresh_hours."""

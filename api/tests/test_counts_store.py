@@ -3,10 +3,17 @@
 """
 
 import pandas as pd
+import pytest
 
 from glow_api import counts_store as counts_module
 from glow_api.counts_store import COUNT_FIELDS, CountsStore
+from glow_api.database import create_demo_school
 from tests.mock_odk import MockODKClient
+
+
+@pytest.fixture(autouse=True)
+def _focus_school(db_session):
+    create_demo_school(db_session, name="Focus", odk_school_id="FOCUS", commit=True)
 
 
 def _slim(uids, school, created_at="2024-10-01T00:00:00Z"):
@@ -235,3 +242,50 @@ def test_startup_serves_cached_counts_before_first_poll(tmp_path, monkeypatch):
     store.startup()
 
     assert list(store.frame()["uid"]) == ["FOCUS:S1"]
+
+
+def _two_schools_client():
+    return MockODKClient(
+        submissions_by_form={
+            "f1": pd.concat([_slim(["S1"], "Aaaaa1"), _slim(["S2", "S3"], "Bbbbb2")])
+        }
+    )
+
+
+def test_counts_store_drops_unknown_and_tallies(monkeypatch):
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: {"AAAAA1"})
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+
+    store.refresh()
+
+    assert list(store.frame()["uid"]) == ["AAAAA1:S1"]
+    assert store.unknown_schools() == {"BBBBB2": 2}
+
+
+def test_counts_store_recounts_when_school_added(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    client = _two_schools_client()
+    store = CountsStore(odk_client=client, refresh_hours=0)
+    store.refresh()
+
+    known.add("BBBBB2")
+    store.refresh()  # ODK answers 304 for the form: the held frames are re-split
+
+    assert len(store.frame()) == 3
+    assert store.unknown_schools() == {}
+
+
+def test_all_frame_keeps_unknown_schools_for_demo_seeding(monkeypatch):
+    """Demo seeding learns school IDs from the data, before any School exists."""
+    known: set[str] = set()
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    store.refresh()
+    assert store.frame().empty
+
+    assert set(store.all_frame()["school"]) == {"AAAAA1", "BBBBB2"}
+    known.update({"AAAAA1", "BBBBB2"})
+    store.reapply()
+
+    assert len(store.frame()) == 3

@@ -28,6 +28,7 @@ MODEL_MAP = {
     "AuditEventReadList": list[models.AuditEventRead],
     "VintageReadList": list[models.VintageRead],
     "VintageRead": models.VintageRead,
+    "UnknownSchoolsResponse": models.UnknownSchoolsResponse,
     "VintageStatus": models.VintageStatus,
     "CountsResponse": models.CountsResponse,
 }
