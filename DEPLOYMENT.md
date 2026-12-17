@@ -260,12 +260,39 @@ GLOW 0.7 (dashboard 0.6) adds student logins, and it is a breaking release. **Ex
 
 To reset an existing deployment (a fresh install needs none of this):
 
-1. Take a backup if you want a record of the old data: `sudo ./glowctl backup`. Do not restore it into 0.7; it holds the old IDs.
-2. Stop the stack, then delete the GLOW and ODK Central databases in `GLOW_STATE_DIR` (`glow-postgres` and `odk-postgres`). Keep `secrets.env`, `odk-secrets` and `glow.env`.
-3. Run `sudo ./glowctl update v0.7.0`, or `install` from the 0.7 release directory, to start empty databases. Migrations run on API start and the ODK forms are published again.
-4. Admins create the schools first (dashboard, or `glow-api schools create "<name>"`); the API generates each school ID.
-5. Then link school users to those schools. School users sign in and use "Generate student logins" to reserve a student ID prefix and print logins; students open `/<locale>/surveys` and pick their school.
-6. Add `GLOW_ODK_PUBLIC_URL` and `GLOW_SURVEY_FORM_IDS` to `glow.env` if the defaults do not suit (see [Configure `glow.env`](#configure-glowenv)).
+**What the reset destroys.** The GLOW database (all schools, students and submissions, and **all GLOW users including admins**, who must be recreated) and the ODK Central database (all submissions, **ODK web users, any local forms you added, and the ODK admin account**). The ODK admin account is recreated by `install` with the password already in `secrets.env`. A backup taken first holds old data only; keep it as a record, but never restore it into 0.7.
+
+Stay in the old release directory for steps 1 and 2. Below, `/var/lib/glow` is `GLOW_STATE_DIR`, and the Compose project is `glow` (`glow-<instance>` if you set `GLOW_INSTANCE`).
+
+1. Optional record: `sudo ./glowctl backup`.
+2. Stop the stack. `glowctl` has no stop command, so run Compose the way it does, from the release directory (`/opt/glow/current`):
+
+   ```bash
+   cd /opt/glow/current
+   docker compose --project-name glow --env-file /var/lib/glow/runtime.env down
+   ```
+
+   (For a demo, add `-f compose.yml -f compose.demo.yml`.)
+3. Delete the databases and the published-forms record, as root:
+
+   ```bash
+   sudo rm -rf /var/lib/glow/glow-postgres /var/lib/glow/odk-postgres /var/lib/glow/odk-forms-state.json
+   ```
+
+   `odk-forms-state.json` matters: `install` skips any form whose hash matches it, so leaving it would not republish the forms into the empty ODK database. Keep `secrets.env`, `odk-secrets`, `glow.env` and `caddy-data` (certificates) untouched. Vintages are kept too; they are old releases of the old data.
+4. Get onto 0.7.0. `glowctl install` has no version option: it installs the release directory it runs from. Download and unpack the v0.7.0 release as a sibling of the old one (see [Download and verify](#download-and-verify)), copy your `glow.env` into it, then run `install` from there:
+
+   ```bash
+   cd /opt/glow/glow-v0.7.0
+   cp ../current/glow.env .
+   sudo ./glowctl install --admin-email you@example.org
+   ```
+
+   Add `--bundle DIR` for an offline install. `install` is idempotent: it moves `current` to the new release, starts empty databases (migrations run on API start), recreates the ODK accounts and project, publishes the forms, ensures the first GLOW admin and takes a first backup. Do not use `glowctl update` here: it assumes a healthy running stack and its rollback snapshot would restore old data.
+5. Recreate other users: `sudo ./glowctl users add ...` and `users grant ...` (see [First admin and users](#first-admin-and-users)).
+6. Create the schools first; the API generates each school ID. There is no dashboard form for it: use the CLI (`docker compose --project-name glow --env-file /var/lib/glow/runtime.env exec api glow-api schools create "<name>"`, from `/opt/glow/current`) or `POST /admin/schools`.
+7. Then link school users to those schools (`glowctl users grant <email> --school "<name>"`). School users sign in and use "Generate student logins" (`/<locale>/generate-student-logins`) to reserve a student ID prefix and print logins; students open the public `/<locale>/surveys` page and pick their school.
+8. Add `GLOW_ODK_PUBLIC_URL` and `GLOW_SURVEY_FORM_IDS` to `glow.env` if the defaults do not suit (see [Configure `glow.env`](#configure-glowenv)); do this before step 4.
 
 Demo deployments: the ODK seed dump (`odk-central/postgres/seed/dev-seed.dump`) was not regenerated for 0.7, so the demo shows no data under the new IDs until it is rebuilt with `scripts/odk/generate_seed_dump.sh` (a long job, about 70 minutes).
 
