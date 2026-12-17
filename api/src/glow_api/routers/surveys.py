@@ -32,7 +32,9 @@ def get_surveys(
     building it logs in)."""
     school_id = _known_school(db, school)
     try:
-        links = read_public_links() or {}
+        links = read_public_links()
+        if not isinstance(links, dict):
+            links = {}  # none, or valid JSON that is not an object
     except (OSError, ValueError):
         logger.warning("Could not read the survey links file", exc_info=True)
         links = {}

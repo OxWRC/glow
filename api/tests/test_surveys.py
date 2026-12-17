@@ -57,18 +57,20 @@ def test_survey_list_in_config_order_without_odk(client, no_odk, monkeypatch, tm
     }
 
 
+@pytest.mark.parametrize("text", ["{not json", "[]", '"x"'])
 def test_survey_list_survives_corrupt_links_file(
-    client, no_odk, monkeypatch, tmp_path, caplog
+    client, no_odk, monkeypatch, tmp_path, caplog, text
 ):
     links = tmp_path / "links.json"
-    links.write_text("{not json")
+    links.write_text(text)
     monkeypatch.setattr(settings, "ODK_PUBLIC_LINKS_FILE", str(links))
     resp = client.get("/surveys", params={"school": SCHOOL})
     assert resp.status_code == 200
     assert [x["title"] for x in resp.json()["surveys"]] == list(
         settings.SURVEY_FORM_IDS
     )
-    assert "links file" in caplog.text
+    if text == "{not json":
+        assert "links file" in caplog.text
 
 
 def test_surveys_lowercase_school_accepted(client, no_odk):

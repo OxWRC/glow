@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 # request (400) if any form lacks a selected field, so every form must carry
 # uid and school - all of odk-forms/ do.
 COUNT_FIELDS = ["__id", "__system/submissionDate", "uid", "school"]
+REAPPLY_TRIES = 5
 _COLUMNS = ["uid", "school", "period_id"]
 
 
@@ -95,15 +96,19 @@ class CountsStore:
             self._generation += 1
 
     def reapply(self) -> None:
-        """Re-split the held rows, after schools were added or removed. A poll
-        landing meanwhile wins: its frame was split with the newer schools."""
-        with self._lock:
-            combined, generation = self._combined, self._generation
-        kept, unknown = split_unknown_schools(combined, load_known_school_ids())
-        with self._lock:
-            if self._generation == generation:
-                self._frame = kept
-                self._unknown = unknown
+        """Re-split the held rows, after schools were added or removed. If a
+        poll lands meanwhile, its frame may have been split with the old
+        schools, so go again on the latest rows with a fresh known set."""
+        for _ in range(REAPPLY_TRIES):
+            with self._lock:
+                combined, generation = self._combined, self._generation
+            kept, unknown = split_unknown_schools(combined, load_known_school_ids())
+            with self._lock:
+                if self._generation == generation:
+                    self._frame = kept
+                    self._unknown = unknown
+                    return
+        logger.warning("Counts reapply kept losing to polls; next poll will fix it")
 
     def all_frame(self) -> pd.DataFrame:
         """Every school's rows, unknown included: demo seeding creates schools

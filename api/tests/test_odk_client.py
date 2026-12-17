@@ -359,7 +359,7 @@ def test_public_link_failure_cached_briefly_then_retried(client, monkeypatch, fa
     calls = _link_client(
         client, monkeypatch, [{"displayName": "GLOW students", "token": "T"}], **failure
     )
-    with pytest.raises(Exception):
+    with pytest.raises((RuntimeError, requests.ConnectionError)):
         client.get_public_form_link("f1")
     n = len(calls)
     now[0] += 29

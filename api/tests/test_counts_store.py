@@ -291,25 +291,35 @@ def test_all_frame_keeps_unknown_schools_for_demo_seeding(monkeypatch):
     assert len(store.frame()) == 3
 
 
-def test_reapply_does_not_overwrite_a_poll_landing_during_it(monkeypatch):
+def test_reapply_redoes_a_poll_split_with_the_old_known_set(monkeypatch):
     known = {"AAAAA1"}
     monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
     store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
     store.refresh()
     newer = pd.DataFrame(
-        {"uid": ["N:S1"], "school": ["AAAAA1"], "period_id": ["2026-01"]}
+        {
+            "uid": ["N:S1", "N:S2"],
+            "school": ["AAAAA1", "BBBBB2"],
+            "period_id": ["2026-01"] * 2,
+        }
     )
     real_split = counts_module.split_unknown_schools
     landed = []
 
     def split_then_poll(frame, ids):
         result = real_split(frame, ids)
-        if not landed:  # the poll lands after reapply read its frame
+        if not landed:  # a poll that began before the school was added lands now
             landed.append(True)
+            monkeypatch.setattr(
+                counts_module, "load_known_school_ids", lambda: {"AAAAA1"}
+            )
             store._set_combined(newer)
+            monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
         return result
 
     monkeypatch.setattr(counts_module, "split_unknown_schools", split_then_poll)
+    known.add("BBBBB2")
     store.reapply()
 
-    assert list(store.frame()["uid"]) == ["N:S1"]
+    assert list(store.frame()["uid"]) == ["N:S1", "N:S2"]
+    assert store.unknown_schools() == {}
