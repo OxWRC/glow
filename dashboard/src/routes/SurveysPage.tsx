@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { getSurveyLinks, ApiError, type SurveyLink } from "../lib/api";
 import { availableLocales, createI18n, type Locale } from "../lib/i18n";
 import { IdInput, IdText } from "../lib/components/IdText";
@@ -23,17 +23,31 @@ export function withPrefill(url: string, school: string, uid: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}${q}`;
 }
 
+/** Check character plus the lengths the ODK forms enforce. */
+const ID_LENGTHS = { school: [6, 6], uid: [6, 9] } as const;
+function idOk(v: string, name: keyof typeof ID_LENGTHS): boolean {
+  const [min, max] = ID_LENGTHS[name];
+  return v.length >= min && v.length <= max && isValid(v);
+}
+
 type Result =
   | { key: string; kind: "ok"; surveys: SurveyLink[] }
   | { key: string; kind: "unknown" | "unavailable" };
 
 export function SurveysPage() {
+  // Keyed on the fragment: a new QR scan (shared tablet) must never keep the
+  // previous student's IDs.
+  const { hash } = useLocation();
+  return <Surveys key={hash} hash={hash} />;
+}
+
+function Surveys({ hash }: { hash: string }) {
   const { locale: localeParam } = useParams<{ locale: string }>();
   const locale: Locale = availableLocales.includes(localeParam as Locale)
     ? (localeParam as Locale)
     : "en";
   const { t } = useMemo(() => createI18n(locale), [locale]);
-  const { hash } = useLocation();
+  const navigate = useNavigate();
 
   const initial = useMemo(() => parseSurveyFragment(hash), [hash]);
   const [school, setSchool] = useState(initial.school ?? "");
@@ -57,7 +71,7 @@ export function SurveysPage() {
       ? null
       : v === ""
         ? t(`surveys.error.${name}Required`)
-        : isValid(v)
+        : idOk(v, name)
           ? null
           : t(`surveys.error.${name}Invalid`);
   const schoolError = errorOf(s, "school");
@@ -98,13 +112,10 @@ export function SurveysPage() {
     setSchool(next.school);
     setUid(next.uid);
     setAttempt(next);
-    if (isValid(next.school) && isValid(next.uid)) {
-      // Fragment, not query: it is never sent to a server.
-      history.replaceState(
-        null,
-        "",
-        `${location.pathname}#${new URLSearchParams(next)}`,
-      );
+    if (idOk(next.school, "school") && idOk(next.uid, "uid")) {
+      // Fragment, not query: it is never sent to a server. Through the router
+      // so the remount (key) starts from the same IDs.
+      navigate({ hash: `#${new URLSearchParams(next)}` }, { replace: true });
     }
   }
 
@@ -164,7 +175,7 @@ export function SurveysPage() {
               onClick={() => {
                 setAttempt(null);
                 setResult(null);
-                history.replaceState(null, "", location.pathname);
+                navigate({ hash: "" }, { replace: true });
               }}
             >
               {t("surveys.change")}

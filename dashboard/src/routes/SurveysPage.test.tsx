@@ -57,6 +57,7 @@ function setup(hash = "") {
     { initialEntries: [`/en/surveys${hash}`] },
   );
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 describe("helpers", () => {
@@ -111,6 +112,39 @@ describe("SurveysPage", () => {
     expect(urls).toHaveLength(0);
   });
 
+  it.each([
+    ["a 5-character school ID", withCheck("AB12"), UID, "School ID"],
+    ["a 7-character school ID", withCheck("AB12CD"), UID, "School ID"],
+    ["a 5-character student ID", SCHOOL, withCheck("7K3M"), "Student ID"],
+    ["a 10-character student ID", SCHOOL, withCheck("7K3M9ABCD"), "Student ID"],
+  ])("rejects %s that ODK would refuse", (_, school, uid, name) => {
+    server.use(ok);
+    setup(`#school=${school}&uid=${uid}`);
+    const input = screen.getByRole("textbox", { name });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(urls).toHaveLength(0);
+  });
+
+  it("accepts 9-character student IDs", async () => {
+    server.use(ok);
+    setup(`#school=${SCHOOL}&uid=${withCheck("7K3M9ABC")}`);
+    expect(await screen.findAllByRole("link", { name: /^Start/ })).toHaveLength(
+      2,
+    );
+  });
+
+  it("a new QR fragment replaces the previous student's IDs", async () => {
+    server.use(ok);
+    const next = withCheck("7K3MA");
+    const router = setup(`#school=${SCHOOL}&uid=${UID}`);
+    await screen.findAllByRole("link", { name: /^Start/ });
+    await router.navigate(`/en/surveys#school=${SCHOOL}&uid=${next}`);
+    await screen.findByText(next);
+    const [first] = await screen.findAllByRole("link", { name: /^Start/ });
+    expect(first.getAttribute("href")).toContain(`=${next}&`);
+    expect(screen.queryByText(UID)).toBeNull();
+  });
+
   it("explains an unknown school", async () => {
     server.use(
       http.get("http://api.test/surveys", () =>
@@ -144,7 +178,7 @@ describe("SurveysPage", () => {
 
   it("manual entry writes the fragment, not the query string", async () => {
     server.use(ok);
-    setup();
+    const router = setup();
     await userEvent.type(
       screen.getByRole("textbox", { name: "School ID" }),
       SCHOOL.toLowerCase(),
@@ -157,8 +191,8 @@ describe("SurveysPage", () => {
       screen.getByRole("button", { name: "Show my surveys" }),
     );
     await screen.findAllByRole("link", { name: /^Start/ });
-    expect(location.hash).toBe(`#school=${SCHOOL}&uid=${UID}`);
-    expect(location.search).toBe("");
+    expect(router.state.location.hash).toBe(`#school=${SCHOOL}&uid=${UID}`);
+    expect(router.state.location.search).toBe("");
     expect(urls.join()).not.toContain(UID);
   });
 

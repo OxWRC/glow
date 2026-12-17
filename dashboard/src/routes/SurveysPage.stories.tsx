@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, userEvent, within } from "storybook/test";
 import { withApiResponses } from "../lib/mocks/storyHelpers";
 import { checkChar } from "../lib/studentIds";
@@ -9,9 +9,11 @@ const withCheck = (p: string) => p + checkChar(p);
 const SCHOOL = withCheck("K7M2Q");
 const UID = withCheck("7K3M9");
 
-function Page({ hash = "" }: { hash?: string }) {
+/** `nextHash` adds a story-only link standing in for the next QR scan. */
+function Page({ hash = "", nextHash }: { hash?: string; nextHash?: string }) {
   return (
     <MemoryRouter initialEntries={[`/en/surveys${hash}`]}>
+      {nextHash && <Link to={nextHash}>Next QR scan</Link>}
       <Routes>
         <Route path="/:locale/surveys" element={<SurveysPage />} />
       </Routes>
@@ -52,7 +54,8 @@ export const ManualEntry: Story = {
     await expect(
       await c.findByRole("link", { name: "Start BeWell" }),
     ).toBeVisible();
-    await expect(location.search).toBe("");
+    // IDs go in the router's fragment, never a query string.
+    await expect(location.search).not.toContain(UID);
   },
 };
 
@@ -79,5 +82,38 @@ export const Unavailable: Story = {
       "Surveys aren't available right now",
     );
     await expect(c.getByRole("button", { name: "Try again" })).toBeVisible();
+  },
+};
+
+export const WrongLengthId: Story = {
+  // Valid check character, but ODK wants 6-character school IDs.
+  args: { hash: `#school=${withCheck("K7M2")}&uid=${UID}` },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByRole("textbox", { name: "School ID" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await expect(
+      c.getByText(
+        "This school ID doesn't look right. Check it against your login card.",
+      ),
+    ).toBeVisible();
+    await expect(c.queryByRole("link", { name: /^Start/ })).toBeNull();
+  },
+};
+
+const NEXT_UID = withCheck("7K3MA");
+export const NextStudentScan: Story = {
+  args: {
+    hash: `#school=${SCHOOL}&uid=${UID}`,
+    nextHash: `#school=${SCHOOL}&uid=${NEXT_UID}`,
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByText(UID)).toBeVisible();
+    await userEvent.click(c.getByRole("link", { name: "Next QR scan" }));
+    await expect(await c.findByText(NEXT_UID)).toBeVisible();
+    await expect(c.queryByText(UID)).toBeNull();
   },
 };
