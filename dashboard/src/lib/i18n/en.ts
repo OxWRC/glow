@@ -492,6 +492,7 @@ export const en = {
     sectionUsers: "Users",
     sectionApiKeys: "API keys",
     sectionVintages: "Vintages",
+    sectionUnknownSchools: "Unknown schools",
     sectionAudit: "Audit log",
     title: "User Management",
     subtitle: "Create, edit and delete dashboard users.",
@@ -760,6 +761,18 @@ export const en = {
       "This freezes the dataset as it is right now and makes it the current vintage for /query and /export. The previous vintage stays archived.",
     cutFailed: "Failed to cut vintage: {error}",
     cancel: "Cancel",
+  },
+  unknownSchools: {
+    title: "Unknown schools",
+    subtitle:
+      "Submissions dropped because their school ID matches no school. Counts are submissions, not students. A pattern here usually means a mistyped school ID on a device.",
+    total: "{count} submissions dropped",
+    schoolId: "School ID",
+    count: "Submissions",
+    blank: "(blank)",
+    none: "No submissions from unknown schools.",
+    loading: "Loading unknown schools…",
+    loadFailed: "Failed to load unknown schools: {error}",
   },
   audit: {
     title: "Audit log",

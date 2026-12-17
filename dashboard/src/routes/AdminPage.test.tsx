@@ -26,6 +26,9 @@ vi.mock("../lib/components/ApiKeysPanel", () => ({
 vi.mock("../lib/components/VintagesPanel", () => ({
   VintagesPanel: () => null,
 }));
+vi.mock("../lib/components/UnknownSchoolsPanel", () => ({
+  UnknownSchoolsPanel: () => null,
+}));
 vi.mock("../lib/components/AuditLogPanel", () => ({
   AuditLogPanel: () => null,
 }));
@@ -55,7 +58,12 @@ describe("AdminPage create user", () => {
       { id: 1, name: "Alpha", odk_school_id: "ABCDE0" },
     ]);
     await openCreateForm();
-    expect(await screen.findByText("ABCDE0")).toBeTruthy();
+    const id = await screen.findByText("ABCDE0");
+    expect(id.closest("[lang]")?.getAttribute("lang")).toBe("en");
+    // The ID is not part of the checkbox's accessible name.
+    expect(
+      screen.getByRole("checkbox", { name: "Alpha", hidden: true }),
+    ).toBeTruthy();
   });
 
   it("submits the email address", async () => {

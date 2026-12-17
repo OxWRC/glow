@@ -623,6 +623,19 @@ export async function listVintages(token: string): Promise<Vintage[]> {
   });
 }
 
+export interface UnknownSchools {
+  total: number;
+  schools: { odk_school_id: string; count: number }[];
+}
+
+export async function getUnknownSchools(
+  token: string,
+): Promise<UnknownSchools> {
+  return apiFetch<UnknownSchools>("/admin/unknown-schools", {
+    headers: authHeaders(token),
+  });
+}
+
 function auditQuery(filters: AuditFilters): string {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(filters)) {
