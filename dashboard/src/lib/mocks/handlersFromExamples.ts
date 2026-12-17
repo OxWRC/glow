@@ -25,6 +25,7 @@ export interface ApiResponseConfig {
   "POST /api/query"?: string;
   "POST /demo/reset"?: string;
   "POST /schools/{school_id}/student-id-prefixes"?: string;
+  "GET /surveys"?: string;
 }
 
 /**
@@ -156,6 +157,17 @@ export function createHandlersFromExamples(
       http.post(`${API_BASE}/schools/:schoolId/student-id-prefixes`, () =>
         HttpResponse.json(prefixExample.response, {
           status: prefixExample.status,
+        }),
+      ),
+    );
+  }
+
+  const surveysExample = getExample(config["GET /surveys"] || "surveys.list");
+  if (surveysExample) {
+    handlers.push(
+      http.get(`${API_BASE}/surveys`, () =>
+        HttpResponse.json(surveysExample.response, {
+          status: surveysExample.status,
         }),
       ),
     );

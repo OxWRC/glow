@@ -786,6 +786,32 @@ export const en = {
     exporting: "Downloading…",
     exportFailed: "Export failed: {error}",
   },
+  surveys: {
+    title: "Your surveys",
+    intro:
+      "Enter the school ID and student ID from your login card to see your surveys.",
+    schoolId: "School ID",
+    studentId: "Student ID",
+    submit: "Show my surveys",
+    loading: "Loading your surveys…",
+    yourIds: "School ID: {school}. Student ID: {uid}.",
+    list: "Surveys",
+    start: "Start",
+    startNamed: "Start {title}",
+    change: "Use different IDs",
+    retry: "Try again",
+    unknownSchool:
+      "We don't recognise this school ID. Check it with your teacher.",
+    unavailable: "Surveys aren't available right now. Please try again later.",
+    error: {
+      schoolRequired: "Enter your school ID.",
+      schoolInvalid:
+        "This school ID doesn't look right. Check it against your login card.",
+      uidRequired: "Enter your student ID.",
+      uidInvalid:
+        "This student ID doesn't look right. Check it against your login card.",
+    },
+  },
   loginSheet: {
     title: "GLOW Student Logins (School Id: {schoolId})",
     instructions:

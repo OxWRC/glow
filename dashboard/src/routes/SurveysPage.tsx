@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { useLocation, useParams } from "react-router-dom";
+import { getSurveyLinks, ApiError, type SurveyLink } from "../lib/api";
+import { availableLocales, createI18n, type Locale } from "../lib/i18n";
+import { IdInput, IdText } from "../lib/components/IdText";
+import { isValid, normaliseId } from "../lib/studentIds";
+
+export function parseSurveyFragment(hash: string): {
+  school?: string;
+  uid?: string;
+} {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  return {
+    ...(p.has("school") && { school: p.get("school")! }),
+    ...(p.has("uid") && { uid: p.get("uid")! }),
+  };
+}
+
+/** `url` already carries `?st=…`, so only fall back to `?` if it has none. */
+export function withPrefill(url: string, school: string, uid: string): string {
+  const q = `${encodeURIComponent("d[/data/uid]")}=${encodeURIComponent(uid)}&${encodeURIComponent("d[/data/school]")}=${encodeURIComponent(school)}`;
+  return `${url}${url.includes("?") ? "&" : "?"}${q}`;
+}
+
+type Result =
+  | { key: string; kind: "ok"; surveys: SurveyLink[] }
+  | { key: string; kind: "unknown" | "unavailable" };
+
+export function SurveysPage() {
+  const { locale: localeParam } = useParams<{ locale: string }>();
+  const locale: Locale = availableLocales.includes(localeParam as Locale)
+    ? (localeParam as Locale)
+    : "en";
+  const { t } = useMemo(() => createI18n(locale), [locale]);
+  const { hash } = useLocation();
+
+  const initial = useMemo(() => parseSurveyFragment(hash), [hash]);
+  const [school, setSchool] = useState(initial.school ?? "");
+  const [uid, setUid] = useState(initial.uid ?? "");
+  // What was last submitted (or arrived in the fragment); errors show only after this.
+  const [attempt, setAttempt] = useState<{
+    school: string;
+    uid: string;
+  } | null>(
+    initial.school !== undefined || initial.uid !== undefined
+      ? { school: initial.school ?? "", uid: initial.uid ?? "" }
+      : null,
+  );
+  const [result, setResult] = useState<Result | null>(null);
+  const [retries, setRetries] = useState(0);
+
+  const s = attempt ? normaliseId(attempt.school) : "";
+  const u = attempt ? normaliseId(attempt.uid) : "";
+  const errorOf = (v: string, name: "school" | "uid") =>
+    !attempt
+      ? null
+      : v === ""
+        ? t(`surveys.error.${name}Required`)
+        : isValid(v)
+          ? null
+          : t(`surveys.error.${name}Invalid`);
+  const schoolError = errorOf(s, "school");
+  const uidError = errorOf(u, "uid");
+  const ready = attempt !== null && !schoolError && !uidError;
+  const key = `${s}|${retries}`;
+
+  useEffect(() => {
+    if (!ready) return;
+    let stale = false;
+    getSurveyLinks(s)
+      .then((r) => !stale && setResult({ key, kind: "ok", surveys: r.surveys }))
+      .catch(
+        (e) =>
+          !stale &&
+          setResult({
+            key,
+            kind:
+              e instanceof ApiError && e.status === 404
+                ? "unknown"
+                : "unavailable",
+          }),
+      );
+    return () => {
+      stale = true;
+    };
+    // key covers s and retries; ready gates the fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, key]);
+
+  useEffect(() => {
+    document.title = t("surveys.title");
+  }, [t]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const next = { school: normaliseId(school), uid: normaliseId(uid) };
+    setSchool(next.school);
+    setUid(next.uid);
+    setAttempt(next);
+    if (isValid(next.school) && isValid(next.uid)) {
+      // Fragment, not query: it is never sent to a server.
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}#${new URLSearchParams(next)}`,
+      );
+    }
+  }
+
+  const current = ready && result?.key === key ? result : null;
+
+  return (
+    <main className="mx-auto max-w-xl p-6">
+      <h1 className="text-2xl font-bold">{t("surveys.title")}</h1>
+      {ready ? (
+        <>
+          <p className="mt-4">
+            {t("surveys.schoolId")}: <IdText value={s} />
+            <br />
+            {t("surveys.studentId")}: <IdText value={u} />
+          </p>
+          {current === null && <p className="mt-4">{t("surveys.loading")}</p>}
+          {current?.kind === "ok" && (
+            <ul aria-label={t("surveys.list")} className="mt-4 space-y-3">
+              {current.surveys.map((x) => (
+                <li
+                  key={x.form_id}
+                  className="flex items-center justify-between gap-4 rounded-md border border-gray-200 bg-white p-4"
+                >
+                  <span className="font-semibold">{x.title}</span>
+                  <a
+                    className="btn-primary"
+                    href={withPrefill(x.url, s, u)}
+                    aria-label={t("surveys.startNamed", { title: x.title })}
+                  >
+                    {t("surveys.start")}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {current?.kind === "unknown" && (
+            <p role="alert" className="mt-4">
+              {t("surveys.unknownSchool")}
+            </p>
+          )}
+          {current?.kind === "unavailable" && (
+            <div role="alert" className="mt-4">
+              <p>{t("surveys.unavailable")}</p>
+              <button
+                type="button"
+                className="btn-secondary mt-2"
+                onClick={() => setRetries((n) => n + 1)}
+              >
+                {t("surveys.retry")}
+              </button>
+            </div>
+          )}
+          <p className="mt-6">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setAttempt(null);
+                setResult(null);
+                history.replaceState(null, "", location.pathname);
+              }}
+            >
+              {t("surveys.change")}
+            </button>
+          </p>
+        </>
+      ) : (
+        <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+          <p>{t("surveys.intro")}</p>
+          {(
+            [
+              ["school", "schoolId", school, setSchool, schoolError],
+              ["uid", "studentId", uid, setUid, uidError],
+            ] as const
+          ).map(([id, label, value, set, error]) => (
+            <div key={id}>
+              <label htmlFor={`surveys-${id}`} className="block font-semibold">
+                {t(`surveys.${label}`)}
+              </label>
+              <IdInput
+                id={`surveys-${id}`}
+                value={value}
+                onChange={(e) => set(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `surveys-${id}-error` : undefined}
+                className="mt-1 w-full rounded-md border border-gray-300 p-2"
+              />
+              {error && (
+                <p
+                  id={`surveys-${id}-error`}
+                  className="mt-1 text-sm text-red-700"
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+          ))}
+          <button type="submit" className="btn-primary">
+            {t("surveys.submit")}
+          </button>
+        </form>
+      )}
+    </main>
+  );
+}
