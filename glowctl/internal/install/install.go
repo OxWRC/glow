@@ -328,6 +328,9 @@ func Run(ctx context.Context, o Options) (err error) {
 			{"exec", "-T", "api", "rm", "-f", "/cache/data.parquet", "/cache/data.etag"},
 			{"restart", "api"},
 			{"run", "--rm", "glow-init"},
+			// The API polled before glow-init made the schools, so it counts
+			// every row as an unknown school; a restart re-splits its cache.
+			{"restart", "api"},
 		} {
 			if _, err := run(nil, a...); err != nil {
 				return err
