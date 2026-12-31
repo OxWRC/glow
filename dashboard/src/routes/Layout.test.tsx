@@ -153,3 +153,27 @@ describe("Layout logout", () => {
     ).toBeTruthy();
   });
 });
+
+describe("Layout nav", () => {
+  it("links everyone to student surveys, marked current there", async () => {
+    localStorage.clear();
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/:locale",
+          element: <Layout />,
+          children: [{ path: "surveys", element: <h1>Surveys</h1> }],
+        },
+      ],
+      { initialEntries: ["/en/surveys"] },
+    );
+    render(
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>,
+    );
+    const link = await screen.findByRole("link", { name: "Student surveys" });
+    expect(link.getAttribute("href")).toBe("/en/surveys");
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+});

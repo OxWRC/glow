@@ -91,6 +91,7 @@ export function Layout() {
   const isHome = location.pathname === `/${locale}`;
   const isAdminRoute = location.pathname.startsWith(`/${locale}/admin`);
   const isPlayground = location.pathname.startsWith(`/${locale}/playground`);
+  const isSurveys = location.pathname.startsWith(`/${locale}/surveys`);
 
   const chrome = (
     <div className="min-h-screen bg-gray-50">
@@ -137,6 +138,17 @@ export function Layout() {
                     {i18n.t("nav.generateStudentLogins")}
                   </a>
                 )}
+                <a
+                  href={`/${locale}/surveys`}
+                  aria-current={isSurveys ? "page" : undefined}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    isSurveys
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  }`}
+                >
+                  {i18n.t("nav.surveys")}
+                </a>
                 {DEMO_MODE && (
                   <a
                     href={`/${locale}/playground`}
@@ -272,6 +284,13 @@ export function Layout() {
                 {i18n.t("nav.generateStudentLogins")}
               </a>
             )}
+            <a
+              href={`/${locale}/surveys`}
+              className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              {i18n.t("nav.surveys")}
+            </a>
             {DEMO_MODE && (
               <a
                 href={`/${locale}/playground`}
