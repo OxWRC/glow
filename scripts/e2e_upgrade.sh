@@ -177,8 +177,8 @@ ODK_TOKEN=$(jq -n --arg e "$ODK_EMAIL" --arg p "$ODK_PW" '{email: $e, password: 
   via_proxy "odk.$DOMAIN" /v1/sessions -H 'Content-Type: application/json' --data-binary @- | jq -r .token)
 [ -n "$ODK_TOKEN" ] && [ "$ODK_TOKEN" != null ] || die "ODK login failed"
 # shortcut: releases up to v0.3.2 gave the API's ODK user the wrong role (id 2,
-# app-user), so it could not read forms; grant viewer as their fix (rerunning a
-# fixed glowctl install) would. Delete once the last release is newer.
+# app-user), so it could not read forms: grant viewer as later releases do.
+# Delete once the last release is newer.
 if older_or_same "$LAST" v0.3.2; then
   viewer=$(via_proxy "odk.$DOMAIN" /v1/roles -H "Authorization: Bearer $ODK_TOKEN" | jq -r '.[] | select(.system == "viewer") | .id')
   actor=$(via_proxy "odk.$DOMAIN" /v1/users -H "Authorization: Bearer $ODK_TOKEN" | jq -r '.[] | select(.email == "glow-api@'"$DOMAIN"'") | .id')

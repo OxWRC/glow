@@ -16,7 +16,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -940,10 +939,8 @@ func modeOf(t *testing.T, p string) os.FileMode {
 	return fi.Mode()
 }
 
-// The real syncForms (other tests stub it) records each survey's link token
-// and leaves the API user a Project Viewer: releases up to v0.3.2 granted it
-// ODK role id 2 (app-user) instead, so it could not list forms.
-func TestSyncFormsFixesAPIRoleAndWritesSurveyLinks(t *testing.T) {
+// The real syncForms (other tests stub it) records each survey's link token.
+func TestSyncFormsWritesSurveyLinks(t *testing.T) {
 	st := t.TempDir()
 	if err := os.Mkdir(filepath.Join(st, "odk-public-links"), 0o755); err != nil { // install creates it
 		t.Fatal(err)
@@ -958,13 +955,6 @@ func TestSyncFormsFixesAPIRoleAndWritesSurveyLinks(t *testing.T) {
 		case p == "/v1/sessions":
 			fmt.Fprint(w, `{"token":"TOK"}`)
 		case strings.HasPrefix(p, "/v1/sessions/"):
-		case p == "/v1/roles":
-			fmt.Fprint(w, `[{"id":2,"system":"app-user"},{"id":5,"system":"viewer"}]`)
-		case p == "/v1/users":
-			fmt.Fprint(w, `[{"id":42,"email":"glow-api@example.org"}]`)
-		case p == "/v1/projects/1/assignments":
-			fmt.Fprint(w, `[{"actorId":42,"roleId":2}]`)
-		case strings.HasPrefix(p, "/v1/projects/1/assignments/"):
 		case strings.HasSuffix(p, "/public-links") && r.Method == "GET":
 			fmt.Fprint(w, `[]`)
 		case strings.HasSuffix(p, "/public-links"):
@@ -992,8 +982,5 @@ func TestSyncFormsFixesAPIRoleAndWritesSurveyLinks(t *testing.T) {
 	}
 	if len(got) != 2 || got["s1"].Title != "Form s1" || got["s1"].Token != "T-s1" || got["s2"].Token != "T-s2" {
 		t.Fatalf("links.json:\n%s\nrequests: %v", b, reqs)
-	}
-	if !slices.Contains(reqs, "POST /v1/projects/1/assignments/5/42") || !slices.Contains(reqs, "DELETE /v1/projects/1/assignments/2/42") {
-		t.Fatalf("API user role not reconciled: %v", reqs)
 	}
 }

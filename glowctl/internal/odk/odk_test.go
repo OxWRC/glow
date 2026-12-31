@@ -88,7 +88,6 @@ func (f *fakeODK) server() *httptest.Server {
 			fmt.Fprint(w, f.roles)
 		case r.Method == "GET" && r.URL.Path == "/v1/projects/1/assignments":
 			fmt.Fprint(w, f.assigns)
-		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/projects/1/assignments/"):
 		case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/projects/1/assignments/"):
 			if f.assignCode != 0 {
 				w.WriteHeader(f.assignCode)
@@ -342,20 +341,6 @@ func TestAPIUserMissingAfterCreate(t *testing.T) {
 	f := &fakeODK{projects: oneProj, users: `[]`, assigns: `[]`}
 	if _, err := run(t, f, &fakeRunner{}); err == nil || !strings.Contains(err.Error(), "not found after user-create") {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-// Installs up to v0.3.2 assigned role id 2 (app-user in ODK) as "viewer": the
-// API user could not list forms. A rerun grants viewer and drops the rest,
-// leaving other actors' roles alone.
-func TestWrongRoleReplacedByViewer(t *testing.T) {
-	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[{"actorId":42,"roleId":2},{"actorId":7,"roleId":2}]`}
-	if _, err := run(t, f, &fakeRunner{}); err != nil {
-		t.Fatal(err)
-	}
-	if f.count("POST /v1/projects/1/assignments/5/42") != 1 || f.count("DELETE /v1/projects/1/assignments/2/42") != 1 ||
-		f.count("DELETE /v1/projects/1/assignments/2/7") != 0 {
-		t.Fatalf("reqs %v", f.reqs)
 	}
 }
 

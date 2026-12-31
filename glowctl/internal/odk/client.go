@@ -221,22 +221,21 @@ func (c *Client) RoleID(ctx context.Context, token, system string) (int, error) 
 	return 0, fmt.Errorf("ODK has no %q role", system)
 }
 
-// RolesOf returns the role ids actor holds on the project.
-func (c *Client) RolesOf(ctx context.Context, token string, project, actor int) ([]int, error) {
+// HasAssignment reports whether actor holds roleID on the project.
+func (c *Client) HasAssignment(ctx context.Context, token string, project, roleID, actor int) (bool, error) {
 	var as []struct {
 		ActorID int `json:"actorId"`
 		RoleID  int `json:"roleId"`
 	}
 	if err := c.getJSON(ctx, fmt.Sprintf("/v1/projects/%d/assignments", project), token, &as); err != nil {
-		return nil, err
+		return false, err
 	}
-	var ids []int
 	for _, a := range as {
-		if a.ActorID == actor {
-			ids = append(ids, a.RoleID)
+		if a.ActorID == actor && a.RoleID == roleID {
+			return true, nil
 		}
 	}
-	return ids, nil
+	return false, nil
 }
 
 // Assign grants roleID to actor on the project. 409 (already assigned) is success.
@@ -248,19 +247,6 @@ func (c *Client) Assign(ctx context.Context, token string, project, roleID, acto
 	}
 	if code/100 != 2 && code != http.StatusConflict {
 		return statusErr("POST", path, code)
-	}
-	return nil
-}
-
-// Unassign revokes roleID from actor on the project.
-func (c *Client) Unassign(ctx context.Context, token string, project, roleID, actor int) error {
-	path := fmt.Sprintf("/v1/projects/%d/assignments/%d/%d", project, roleID, actor)
-	code, _, err := c.do(ctx, "DELETE", path, token, nil)
-	if err != nil {
-		return err
-	}
-	if code/100 != 2 {
-		return statusErr("DELETE", path, code)
 	}
 	return nil
 }
