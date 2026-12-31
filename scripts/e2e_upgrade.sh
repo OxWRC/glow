@@ -23,7 +23,7 @@ cd "$ROOT"
 RESET_UPTO=v0.2.3
 
 REG=glow-e2e DOMAIN=glow.test ADMIN=admin@example.org EXTRA_USER=upgrade-user@example.org
-SCHOOL="E2E Upgrade School" QUERY="/query?v=bw_wbeing_1"
+SCHOOL="E2E Upgrade School"
 SUBMISSIONS=$ROOT/scripts/e2e_upgrade_submissions.xml
 SUDO=""
 [ "$(id -u)" = 0 ] || SUDO="sudo -n"
@@ -105,7 +105,8 @@ proxy_checks() {
 deployed() { jq -r ".$1" "$STATE/deployment.json"; }
 
 # Everything that must survive the update, one file each: identity fields
-# only, as the two releases may format their listings differently.
+# only, as the two releases may format their listings differently. (Key use
+# counts change: /export records each use.)
 snapshot() { # <dir>
   local d=$1
   mkdir -p "$d"
@@ -154,7 +155,11 @@ gc "$OLD" users add "$EXTRA_USER"
 # GLOW keeps only submissions from schools it knows, by the ID it generates.
 SCHOOL_ID=$(api schools create "$SCHOOL" | sed -n 's/.*school ID=\([^)]*\)).*/\1/p')
 [ -n "$SCHOOL_ID" ] || die "schools create printed no school ID"
-api api-keys create --name e2e-upgrade
+# /query takes no anonymous callers in production; /export, with this key,
+# reads the same pinned vintage.
+API_KEY=$(api api-keys create --name e2e-upgrade | tail -n1)
+[[ $API_KEY == glow_* ]] || die "api-keys create printed no key"
+export_version() { via_proxy "api.$DOMAIN" /export -H "X-API-Key: $API_KEY" | jq -er .dataset_version; }
 # runtime.env single-quotes values compose would mangle.
 ODK_EMAIL=$($SUDO sed -n "s/^ODK_SYSADMIN_EMAIL=//p" "$STATE/runtime.env" | tr -d "'")
 ODK_PW=$($SUDO sed -n "s/^ODK_ADMIN_PASSWORD=//p" "$STATE/secrets.env" | tr -d "'")
@@ -185,7 +190,7 @@ done <"$SUBMISSIONS"
 echo "[upgrade] $n ODK submissions"
 api vintages cut | tee "$WORK/cut.log"
 grep -q ' ([1-9][0-9]* rows)' "$WORK/cut.log" || die "the vintage has no rows"
-via_proxy "api.$DOMAIN" "$QUERY" -o /dev/null || die "$QUERY failed before the update"
+export_version >"$WORK/export.before" || die "/export failed before the update"
 gc "$OLD" backup
 snapshot "$SNAP/before"
 grep -qx "$EXTRA_USER" "$SNAP/before/users" || die "$EXTRA_USER missing from users list"
@@ -250,7 +255,7 @@ api_img=$(docker inspect --format '{{.Config.Image}}' "$(svc api)")
 [ "$api_img" = "$REG/glow-api:$NEXT" ] || die "api runs $api_img, want $REG/glow-api:$NEXT"
 
 # ---------------------------------------------------------------- 6 data
-step "6 data intact, migrations at head, /query answers from the old vintage"
+step "6 data intact, migrations at head, /export answers from the old vintage"
 snapshot "$SNAP/after"
 diff -r "$SNAP/before" "$SNAP/after" || die "data differs after the update (before/after above)"
 for f in "$SNAP"/after/*; do echo "[upgrade] ok $(basename "$f") unchanged"; done
@@ -258,8 +263,8 @@ head=$(docker run --rm --entrypoint alembic "$REG/glow-api:$NEXT" heads | awk '{
 db=$(psql_in api-db 'select version_num from alembic_version')
 [ -n "$head" ] && [ "$db" = "$head" ] || die "GLOW DB is at migration '$db', want head '$head'"
 echo "[upgrade] ok GLOW DB at migration head $head"
-via_proxy "api.$DOMAIN" "$QUERY" -o /dev/null || die "$QUERY failed after the update"
-echo "[upgrade] ok $QUERY"
+export_version | diff "$WORK/export.before" - || die "/export does not serve the pre-update vintage"
+echo "[upgrade] ok /export serves dataset $(cat "$WORK/export.before") from the pre-update vintage"
 proxy_checks
 gc "$PARENT/current" status || die "glowctl status failed after the update"
 CURRENT="done"
