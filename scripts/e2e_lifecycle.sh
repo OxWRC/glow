@@ -6,11 +6,11 @@
 #
 # Usage (repo root or anywhere): scripts/e2e_lifecycle.sh
 # Needs docker (compose v2), go, uv, openssl, curl, jq, root or passwordless
-# sudo (glowctl restore must run as root), and host ports 80/443 free.
+# sudo (glowctl restore must run as root), and host ports 8080/8443 free.
 # Runs as GLOW_INSTANCE=e2e (compose project glow-e2e): it refuses to run if
 # that project exists, and checks that containers of project glow (a real
 # stack on this host, if any) are left untouched. A real stack holding ports
-# 80/443 still blocks this run.
+# 8080/8443 still blocks this run.
 #
 # Releases are staged locally with fake digests: every bundle's digests.json
 # maps tag refs to digest refs that are never in the image store, so
@@ -38,12 +38,14 @@ die() { echo "[e2e] FAIL [$CURRENT]: $*" >&2; exit 1; }
 docker image inspect busybox:1.36 >/dev/null 2>&1 || docker pull -q busybox:1.36 >/dev/null ||
   die "cannot get busybox:1.36"
 
-# Who holds 80/443 (a GitHub runner has failed to bind 443 on the proxy's
-# first start, cause unknown): printed on a busy port and on any failure.
-port_owners() { $SUDO ss -ltnp '( sport = :80 or sport = :443 )' 2>&1 || ss -ltn '( sport = :80 or sport = :443 )'; }
-if [ -n "$(ss -ltnH '( sport = :80 or sport = :443 )')" ]; then
+# Host ports for the proxy. Not 80/443: some GitHub runners run an
+# "outbound-proxy" on 127.0.0.2:443, which a bind of 0.0.0.0:443 collides with.
+HTTP_PORT=8080 HTTPS_PORT=8443
+LISTEN_FILTER="( sport = :$HTTP_PORT or sport = :$HTTPS_PORT )"
+port_owners() { $SUDO ss -ltnp "$LISTEN_FILTER" 2>&1 || ss -ltn "$LISTEN_FILTER"; }
+if [ -n "$(ss -ltnH "$LISTEN_FILTER")" ]; then
   port_owners >&2
-  die "host port 80 or 443 is already in use (listeners above)"
+  die "host port $HTTP_PORT or $HTTPS_PORT is already in use (listeners above)"
 fi
 PROJECT=glow-e2e
 if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ]; then
@@ -70,7 +72,7 @@ cleanup() {
   set +e
   if [ "$status" -ne 0 ]; then
     echo "[e2e] FAILED in step: $CURRENT (exit $status) -- container logs follow" >&2
-    echo "----- listeners on 80/443 -----" >&2
+    echo "----- listeners on $HTTP_PORT/$HTTPS_PORT -----" >&2
     port_owners >&2
     for c in $(docker ps -aq --filter label=com.docker.compose.project=$PROJECT); do
       echo "----- $(docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Status}}' "$c") -----" >&2
@@ -103,7 +105,7 @@ proxy_checks() {
   local h p
   for t in "$DOMAIN /en/login" "api.$DOMAIN /health" "odk.$DOMAIN /"; do
     read -r h p <<<"$t"
-    curl -fsS -k --noproxy '*' --max-time 30 --resolve "$h:443:127.0.0.1" -o /dev/null "https://$h$p" ||
+    curl -fsS -k --noproxy '*' --max-time 30 --resolve "$h:$HTTPS_PORT:127.0.0.1" -o /dev/null "https://$h:$HTTPS_PORT$p" ||
       die "https://$h$p did not answer 200 through the proxy"
     echo "[e2e] ok https://$h$p"
   done
@@ -219,6 +221,8 @@ GLOW_DOMAIN=$DOMAIN
 GLOW_OIDC_ISSUER=https://issuer.invalid/realms/glow
 GLOW_OIDC_CLIENT_ID=glow-dashboard
 GLOW_TLS_MODE=files
+GLOW_HTTP_PORT=$HTTP_PORT
+GLOW_HTTPS_PORT=$HTTPS_PORT
 GLOW_TLS_CERT_DIR=$CERTS
 GLOW_DEMO_MODE=false
 GLOW_STATE_DIR=$STATE
