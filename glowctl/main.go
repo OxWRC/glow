@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -41,6 +42,28 @@ var commands = map[string]func(args []string) int{
 	"doctor":  doctorCmd,
 	"users":   usersCmd,
 	"version": func([]string) int { fmt.Println("glowctl " + version); return 0 },
+}
+
+// warnColour shows WARNING lines in bold yellow, so they stand out in long output.
+type warnColour struct{ w io.Writer }
+
+func (c warnColour) Write(p []byte) (int, error) {
+	if !bytes.Contains(p, []byte("WARNING")) {
+		return c.w.Write(p)
+	}
+	body := bytes.TrimRight(p, "\n")
+	if _, err := fmt.Fprintf(c.w, "\x1b[1;33m%s\x1b[0m%s", body, p[len(body):]); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// stdout colours warnings only on a terminal, and never with NO_COLOR set.
+func stdout() io.Writer {
+	if fi, err := os.Stdout.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == "" {
+		return warnColour{os.Stdout}
+	}
+	return os.Stdout
 }
 
 func fail(name string, err error) int {
@@ -221,7 +244,7 @@ func restoreCmd(args []string) int {
 	defer stop()
 	err = restore.Run(ctx, restore.Options{
 		ReleaseDir: dir, Cfg: cfg, From: repo, Snapshot: *snap, Key: key, Force: *force, Bundle: *bundleDir,
-		Compose: compose.Exec{C: compose.New(dir, cfg.StateDir, cfg.Project(), cfg.Demo)}, Out: os.Stdout,
+		Compose: compose.Exec{C: compose.New(dir, cfg.StateDir, cfg.Project(), cfg.Demo)}, Out: stdout(),
 	})
 	if err != nil {
 		return fail("restore", err)
@@ -331,7 +354,7 @@ func updateCmd(args []string) int {
 	defer stop()
 	err = update.Run(ctx, update.Options{
 		ReleaseDir: dir, Cfg: cfg, Version: ver, Bundle: bundleFile, Yes: yes,
-		Stdin: os.Stdin, IsTTY: fi != nil && fi.Mode()&os.ModeCharDevice != 0, Out: os.Stdout,
+		Stdin: os.Stdin, IsTTY: fi != nil && fi.Mode()&os.ModeCharDevice != 0, Out: stdout(),
 	})
 	if err != nil {
 		return fail("update", err)
@@ -424,7 +447,7 @@ func installCmd(args []string) int {
 	defer stop()
 	err = install.Run(ctx, install.Options{
 		ReleaseDir: rel, AdminEmail: *admin, Bundle: *bundleDir,
-		Stdin: os.Stdin, IsTTY: fi != nil && fi.Mode()&os.ModeCharDevice != 0, Out: os.Stdout, Err: os.Stderr,
+		Stdin: os.Stdin, IsTTY: fi != nil && fi.Mode()&os.ModeCharDevice != 0, Out: stdout(), Err: os.Stderr,
 	})
 	if err != nil {
 		return 1 // install.Run printed the failure (before the backup key)

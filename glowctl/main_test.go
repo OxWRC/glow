@@ -190,3 +190,17 @@ func TestInstanceMismatchRefusedByEveryCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestWarnColourHighlightsOnlyWarnings(t *testing.T) {
+	var b strings.Builder
+	w := warnColour{&b}
+	for _, s := range []string{"[glowctl] ok\n", "[glowctl] WARNING: a\nsecond line\n"} {
+		if n, err := w.Write([]byte(s)); err != nil || n != len(s) {
+			t.Fatalf("Write(%q) = %d, %v", s, n, err)
+		}
+	}
+	want := "[glowctl] ok\n\x1b[1;33m[glowctl] WARNING: a\nsecond line\x1b[0m\n"
+	if b.String() != want {
+		t.Fatalf("got %q, want %q", b.String(), want)
+	}
+}
