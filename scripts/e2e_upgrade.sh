@@ -151,7 +151,9 @@ proxy_checks
 # ---------------------------------------------------------------- 2 data
 step "2 write data: user, school, API key, ODK submissions, vintage"
 gc "$OLD" users add "$EXTRA_USER"
-api schools create "$SCHOOL"
+# GLOW keeps only submissions from schools it knows, by the ID it generates.
+SCHOOL_ID=$(api schools create "$SCHOOL" | sed -n 's/.*school ID=\([^)]*\)).*/\1/p')
+[ -n "$SCHOOL_ID" ] || die "schools create printed no school ID"
 api api-keys create --name e2e-upgrade
 # runtime.env single-quotes values compose would mangle.
 ODK_EMAIL=$($SUDO sed -n "s/^ODK_SYSADMIN_EMAIL=//p" "$STATE/runtime.env" | tr -d "'")
@@ -175,7 +177,7 @@ fi
 n=0
 while IFS= read -r xml; do
   form=$(sed -n 's/^<data id="\([^"]*\)".*/\1/p' <<<"$xml")
-  printf '%s' "$xml" | via_proxy "odk.$DOMAIN" "/v1/projects/1/forms/$form/submissions" -o /dev/null \
+  printf '%s' "${xml//<school>VBUG<\/school>/<school>$SCHOOL_ID</school>}" | via_proxy "odk.$DOMAIN" "/v1/projects/1/forms/$form/submissions" -o /dev/null \
     -H "Authorization: Bearer $ODK_TOKEN" -H 'Content-Type: application/xml' --data-binary @- ||
     die "submission $((n + 1)) to $form was refused"
   n=$((n + 1))
