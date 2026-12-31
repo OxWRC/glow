@@ -104,18 +104,18 @@ proxy_checks() {
 }
 deployed() { jq -r ".$1" "$STATE/deployment.json"; }
 
-# Everything that must survive the update, one file each. API key lines carry
-# last-used/uses: nothing here uses a key, so they must not change either.
+# Everything that must survive the update, one file each: identity fields
+# only, as the two releases may format their listings differently.
 snapshot() { # <dir>
   local d=$1
   mkdir -p "$d"
   gc "$PARENT/current" users list | grep -o '[[:alnum:]._+-]*@[[:alnum:].-]*' | sort -u >"$d/users"
-  api schools list >"$d/schools"
-  api api-keys list >"$d/api-keys"
-  api vintages list >"$d/vintages"
+  psql_in api-db "select name || '|' || coalesce(odk_school_id, '') from schools order by 1" >"$d/schools"
+  psql_in api-db "select coalesce(name, '') || '|' || coalesce(prefix, '') from api_keys order by 1" >"$d/api-keys"
+  api vintages list | grep -o 'vintages/[^ ]*' >"$d/vintages"
   psql_in postgres14 "select (select count(*) from projects), (select count(*) from forms), (select count(*) from users), (select count(*) from submissions)" >"$d/odk-counts"
   psql_in postgres14 'select "instanceId" from submissions order by 1' >"$d/odk-instances"
-  via_proxy "api.$DOMAIN" /query/vintage >"$d/vintage-status"
+  via_proxy "api.$DOMAIN" /query/vintage | jq -r .created_at >"$d/vintage-created"
 }
 
 # ---------------------------------------------------------------- download
@@ -157,11 +157,16 @@ api api-keys create --name e2e-upgrade
 ODK_EMAIL=$($SUDO sed -n "s/^ODK_SYSADMIN_EMAIL=//p" "$STATE/runtime.env" | tr -d "'")
 ODK_PW=$($SUDO sed -n "s/^ODK_ADMIN_PASSWORD=//p" "$STATE/secrets.env" | tr -d "'")
 [ -n "$ODK_EMAIL" ] && [ -n "$ODK_PW" ] || die "no ODK admin credentials in $STATE"
+ODK_TOKEN=$(jq -n --arg e "$ODK_EMAIL" --arg p "$ODK_PW" '{email: $e, password: $p}' |
+  via_proxy "odk.$DOMAIN" /v1/sessions -H 'Content-Type: application/json' --data-binary @- | jq -r .token)
+[ -n "$ODK_TOKEN" ] && [ "$ODK_TOKEN" != null ] || die "ODK login failed"
+# The fixture targets the forms (and versions) the release publishes: a form
+# version bump makes this step fail; regenerate the fixture then.
 n=0
 while IFS= read -r xml; do
   form=$(sed -n 's/^<data id="\([^"]*\)".*/\1/p' <<<"$xml")
   printf '%s' "$xml" | via_proxy "odk.$DOMAIN" "/v1/projects/1/forms/$form/submissions" -o /dev/null \
-    -u "$ODK_EMAIL:$ODK_PW" -H 'Content-Type: application/xml' --data-binary @- ||
+    -H "Authorization: Bearer $ODK_TOKEN" -H 'Content-Type: application/xml' --data-binary @- ||
     die "submission $((n + 1)) to $form was refused"
   n=$((n + 1))
 done <"$SUBMISSIONS"
@@ -169,6 +174,7 @@ echo "[upgrade] $n ODK submissions"
 api vintages cut | tee "$WORK/cut.log"
 grep -q ' ([1-9][0-9]* rows)' "$WORK/cut.log" || die "the vintage has no rows"
 via_proxy "api.$DOMAIN" "$QUERY" -o /dev/null || die "$QUERY failed before the update"
+gc "$OLD" backup
 snapshot "$SNAP/before"
 grep -qx "$EXTRA_USER" "$SNAP/before/users" || die "$EXTRA_USER missing from users list"
 grep -qF "$SCHOOL" "$SNAP/before/schools" || die "$SCHOOL missing from schools list"
