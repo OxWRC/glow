@@ -1,0 +1,21 @@
+school,school_id,school_code,target_waves,phq_mode,all_v1,middle_only_v1,mixed_wave,donor_only,wave_mappings
+Beahanberg High School,IDBZ,sch01_beahanberg_high_school,"1,2,3",all,true,false,,false,Beahanberg High School:1->1;Beahanberg High School:2->2;Beahanberg High School:3->3
+Beulaton Studio School,U4MV,sch02_beulaton_studio_school,"1,2,3",first_two,false,true,,false,Beulaton Studio School:1->1;Beulaton Studio School:2->2;Beulaton Studio School:3->3
+Boyerberg Grammar School,7PKM,sch03_boyerberg_grammar_school,"1,2,3",last_two,false,false,1,false,Boyerberg Grammar School:1->1;Boyerberg Grammar School:2->2;Boyerberg Grammar School:3->3
+Brainfurt College,VBUG,sch04_brainfurt_college,"1,2,3",middle_only,false,false,,false,Brainfurt College:1->1;Brainfurt College:2->2;Brainfurt College:3->3
+East Kerry Community School,1MGK,sch05_east_kerry_community_school,"1,2,3",none,false,false,,false,East Kerry Community School:1->1;East Kerry Community School:2->2;East Kerry Community School:3->3
+Eulaliaberg Free School,L42Y,sch06_eulaliaberg_free_school,"2,3,4",all,false,false,,false,Eulaliaberg Free School:1->2;Eulaliaberg Free School:2->3;Eulaliaberg Free School:3->4
+Hoegerberg High School,9SJV,sch07_hoegerberg_high_school,"2,3,4",first_two,false,false,,false,Hoegerberg High School:1->2;Hoegerberg High School:2->3;Hoegerberg High School:3->4
+Howeside Free School,G2O0,sch08_howeside_free_school,"2,3,4",last_two,false,false,,false,Howeside Free School:1->2;Howeside Free School:2->3;Howeside Free School:3->4
+Kihnside Comprehensive,93A7,sch09_kihnside_comprehensive,"2,3,4",middle_only,false,false,,false,Kihnside Comprehensive:1->2;Kihnside Comprehensive:2->3;Kihnside Comprehensive:3->4
+Lake Clifton Comprehensive,353O,sch10_lake_clifton_comprehensive,"2,3,4",none,false,false,,false,Lake Clifton Comprehensive:1->2;Lake Clifton Comprehensive:2->3;Lake Clifton Comprehensive:3->4
+Lake Marceloview Grammar School,FUXL,sch11_lake_marceloview_grammar_school,"3,4,5",all,false,false,,false,Lake Marceloview Grammar School:1->3;Lake Marceloview Grammar School:2->4;Lake Marceloview Grammar School:3->5
+Leonardofurt College,MDW4,sch12_leonardofurt_college,"3,4,5",first_two,false,false,,false,Leonardofurt College:1->3;Leonardofurt College:2->4;Leonardofurt College:3->5
+Ratkechester Academy,B53Y,sch13_ratkechester_academy,"3,4,5",last_two,false,false,,false,Ratkechester Academy:1->3;Ratkechester Academy:2->4;Ratkechester Academy:3->5
+Shirelyfort Academy of Arts,GCMX,sch14_shirelyfort_academy_of_arts,"3,4,5",middle_only,false,false,,false,Shirelyfort Academy of Arts:1->3;Shirelyfort Academy of Arts:2->4;Shirelyfort Academy of Arts:3->5
+South Ericmouth Community School,ZJZC,sch15_south_ericmouth_community_school,"1,2,5",none,false,false,,false,South Ericmouth Community School:1->1;South Ericmouth Community School:2->2;South Ericmouth Community School:3->5
+South Hana Academy of Arts,M8EL,sch16_south_hana_academy_of_arts,"1,3,5",all,false,false,,false,South Hana Academy of Arts:1->1;South Hana Academy of Arts:2->3;South Hana Academy of Arts:3->5
+South Lia Secondary School,R9DI,sch17_south_lia_secondary_school,"1,2,3,4",first_two,false,false,,false,South Lia Secondary School:1->1;South Lia Secondary School:2->2;South Lia Secondary School:3->3;West Valentine Secondary School:1->4
+West Angel Studio School,HF6A,sch18_west_angel_studio_school,"1,2,3,4,5",last_two,false,false,,false,West Angel Studio School:1->1;West Angel Studio School:2->2;West Angel Studio School:3->3;Wintheisershire Academy:1->4;Wintheisershire Academy:2->5
+West Valentine Secondary School,NIRL,sch19_west_valentine_secondary_school,,none,false,false,,true,
+Wintheisershire Academy,R20Z,sch20_wintheisershire_academy,,none,false,false,,true,

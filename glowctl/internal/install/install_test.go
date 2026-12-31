@@ -75,11 +75,12 @@ type fakeODK struct {
 	users    []string
 	assigned map[int]bool
 	forms    map[string]string // xmlFormId -> version
+	links    map[string]string // xmlFormId -> public-link token
 	posts    []string          // mutating requests other than sessions
 }
 
 func newFakeODK(seededProject string, seededUsers ...string) *fakeODK {
-	f := &fakeODK{assigned: map[int]bool{}, forms: map[string]string{}, users: seededUsers}
+	f := &fakeODK{assigned: map[int]bool{}, forms: map[string]string{}, links: map[string]string{}, users: seededUsers}
 	if seededProject != "" {
 		f.projects = []string{seededProject}
 	}
@@ -139,8 +140,26 @@ func (f *fakeODK) handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.forms[id] = ver
+	case strings.HasPrefix(p, "/v1/projects/1/forms/") && strings.HasSuffix(p, "/public-links"):
+		id := strings.TrimSuffix(strings.TrimPrefix(p, "/v1/projects/1/forms/"), "/public-links")
+		if r.Method == "POST" {
+			f.links[id] = "T" + id
+		}
+		if r.Method == "POST" {
+			fmt.Fprintf(w, `{"displayName":"GLOW students","token":%q}`, f.links[id])
+		} else if tok, ok := f.links[id]; ok {
+			fmt.Fprintf(w, `[{"displayName":"GLOW students","token":%q}]`, tok)
+		} else {
+			fmt.Fprint(w, `[]`)
+		}
 	case r.Method == "GET" && strings.HasPrefix(p, "/v1/projects/1/forms/"):
-		fmt.Fprintf(w, `{"version":%q}`, f.forms[strings.TrimPrefix(p, "/v1/projects/1/forms/")])
+		id := strings.TrimPrefix(p, "/v1/projects/1/forms/")
+		v, ok := f.forms[id]
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		fmt.Fprintf(w, `{"version":%q,"name":"Form %s","enketoId":"E%s"}`, v, id, id)
 	default:
 		w.WriteHeader(404)
 	}
@@ -185,7 +204,7 @@ func setup(t *testing.T, demo bool) *env {
 	t.Helper()
 	e := &env{rel: t.TempDir(), st: t.TempDir(), run: &fakeRunner{}, docker: &fakeDocker{}}
 	backup := t.TempDir()
-	glowEnv := "GLOW_DOMAIN=example.org\nGLOW_STATE_DIR=" + e.st + "\n"
+	glowEnv := "GLOW_DOMAIN=example.org\nGLOW_STATE_DIR=" + e.st + "\nGLOW_SURVEY_FORM_IDS=form_a,form_missing\n"
 	if demo {
 		glowEnv += "GLOW_DEMO_MODE=true\n"
 		e.odk = newFakeODK("GLOW Development", "admin@glow.local", "api@glow.local")
@@ -266,12 +285,17 @@ func TestProductionHappyPathOrder(t *testing.T) {
 	if e.odk.users[0] != "glow-api@example.org" || !e.odk.assigned[10] || e.odk.forms["form_a"] != "1" {
 		t.Fatalf("odk not configured: users=%v assigned=%v forms=%v", e.odk.users, e.odk.assigned, e.odk.forms)
 	}
+	links, err := os.ReadFile(filepath.Join(e.st, "odk-public-links", "links.json"))
+	must(t, err)
+	if !strings.Contains(string(links), `"token": "Tform_a"`) || strings.Contains(string(links), "form_missing") {
+		t.Fatalf("links.json:\n%s", links)
+	}
 	wantGets := "example.org/en/login api.example.org/health odk.example.org/"
 	if g := strings.Join(e.gets, " "); !strings.Contains(g, wantGets) {
 		t.Fatalf("verify gets %q", g)
 	}
 	for _, d := range []string{"glow-postgres", "odk-postgres", "odk-secrets", "odk-transfer",
-		"odk-enketo-redis-main", "odk-enketo-redis-cache", "vintages", "caddy-data", "certs", "backup-status", "odk-nginx-dh", "odk-nginx-letsencrypt", "odk-nginx-selfsign"} {
+		"odk-enketo-redis-main", "odk-enketo-redis-cache", "vintages", "caddy-data", "certs", "backup-status", "odk-nginx-dh", "odk-nginx-letsencrypt", "odk-nginx-selfsign", "odk-public-links"} {
 		if fi, err := os.Stat(filepath.Join(e.st, d)); err != nil || !fi.IsDir() {
 			t.Errorf("state dir %s missing", d)
 		}

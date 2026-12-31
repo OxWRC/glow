@@ -60,3 +60,26 @@ def test_empty_df_returns_empty_dict():
 
 def test_missing_expected_columns_returns_empty_dict():
     assert floored_period_counts(pd.DataFrame({"foo": [1, 2]}), min_n=5) == {}
+
+
+def test_counts_distinct_across_schools():
+    from glow_api.normalization import normalize_submissions
+
+    df = normalize_submissions(
+        _df(
+            [
+                {
+                    "uid": "AB12CD",
+                    "school": "S1X2Y3",
+                    "createdAt": "2026-10-01T10:00:00Z",
+                },
+                {
+                    "uid": "AB12CD",
+                    "school": "ZZZZZ1",
+                    "createdAt": "2026-10-01T10:00:00Z",
+                },
+            ]
+        )
+    )
+
+    assert floored_period_counts(df, min_n=1) == {"2026-2027": 2}

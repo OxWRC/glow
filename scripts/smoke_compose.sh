@@ -82,7 +82,7 @@ case " $(proxy_aliases off) " in *" odk."*) echo "off mode: proxy must not alias
 
 "${COMPOSE[@]}" down -v --remove-orphans
 "${COMPOSE[@]}" build "${BUILD_ARGS[@]}" api dashboard glow-init
-# glow-init creates the admin@example.org/alpha-user@example.org and syncs schools once api is
+# glow-init creates the admin@example.org/alpha-user@example.org and seeds schools once api is
 # healthy (compose.glow-init.yml); dashboard depends_on its successful
 # completion, so --wait blocks here until seeding is done.
 "${COMPOSE[@]}" up -d --wait

@@ -241,6 +241,10 @@ docker-mount-data/
 # Local data directory — contents are ignored, but the directory is tracked via .gitkeep
 data/*
 !data/.gitkeep
+# The seed plan names the demo schools; scripts/odk/test_demo_schools.py reads it.
+!data/mock_seed/
+data/mock_seed/*
+!data/mock_seed/school_plans.csv
 
 .cache.*
 **/.cache.*
@@ -251,7 +255,6 @@ data/*
 .github/copilot-instructions.md
 skills-lock.json
 
-docs/superpowers/
 .superpowers/
 
 # Local-only ops script (EBS volume probe)

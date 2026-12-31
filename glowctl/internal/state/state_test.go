@@ -325,6 +325,34 @@ func TestODKPublicHTTPSPort(t *testing.T) {
 	}
 }
 
+func TestODKPublicURLAndSurveyForms(t *testing.T) {
+	c := sample() // acme, https 8443
+	m := envMap(c)
+	if m["GLOW_ODK_PUBLIC_URL"] != "https://odk.glow.example.org:8443" {
+		t.Errorf("default url: %q", m["GLOW_ODK_PUBLIC_URL"])
+	}
+	if m["GLOW_SURVEY_FORM_IDS"] != "demographics_questionnaire,bewell_questionnaire,phq9_questionnaire" {
+		t.Errorf("default forms: %q", m["GLOW_SURVEY_FORM_IDS"])
+	}
+	c.HTTPSPort = 443
+	if got := envMap(c)["GLOW_ODK_PUBLIC_URL"]; got != "https://odk.glow.example.org" {
+		t.Errorf("443: %q", got)
+	}
+	c.HTTPSPort, c.TLSMode = 8443, "off"
+	if got := envMap(c)["GLOW_ODK_PUBLIC_URL"]; got != "https://odk.glow.example.org" {
+		t.Errorf("off: %q", got)
+	}
+	c.ODKPublicURL, c.SurveyFormIDs = "https://forms.example.org/", " a , b "
+	u, forms := ODKPublic(c)
+	if u != "https://forms.example.org" || strings.Join(forms, "|") != "a|b" {
+		t.Errorf("override: %q %q", u, forms)
+	}
+	m = envMap(c)
+	if m["GLOW_ODK_PUBLIC_URL"] != u || m["GLOW_SURVEY_FORM_IDS"] != "a,b" {
+		t.Errorf("override env: %v %v", m["GLOW_ODK_PUBLIC_URL"], m["GLOW_SURVEY_FORM_IDS"])
+	}
+}
+
 func TestDemoStillSetsODKAPIKeys(t *testing.T) {
 	c := sample()
 	c.Demo = true

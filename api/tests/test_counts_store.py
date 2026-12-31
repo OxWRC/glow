@@ -3,10 +3,17 @@
 """
 
 import pandas as pd
+import pytest
 
 from glow_api import counts_store as counts_module
 from glow_api.counts_store import COUNT_FIELDS, CountsStore
+from glow_api.database import create_demo_school
 from tests.mock_odk import MockODKClient
+
+
+@pytest.fixture(autouse=True)
+def _focus_school(db_session):
+    create_demo_school(db_session, name="Focus", odk_school_id="FOCUS", commit=True)
 
 
 def _slim(uids, school, created_at="2024-10-01T00:00:00Z"):
@@ -41,7 +48,7 @@ def test_refresh_keeps_uid_school_and_period_only():
 
     frame = store.frame()
     assert sorted(frame.columns) == ["period_id", "school", "uid"]
-    assert list(frame["uid"]) == ["S1", "S2"]
+    assert list(frame["uid"]) == ["FOCUS:S1", "FOCUS:S2"]
     assert set(frame["period_id"]) == {"2024-2025"}
 
 
@@ -56,7 +63,7 @@ def test_refresh_combines_forms():
 
     store.refresh()
 
-    assert sorted(store.frame()["uid"]) == ["S1", "S1", "S2"]
+    assert sorted(store.frame()["uid"]) == ["FOCUS:S1", "FOCUS:S1", "FOCUS:S2"]
 
 
 def test_refresh_reuses_previous_rows_for_unchanged_forms():
@@ -74,7 +81,7 @@ def test_refresh_reuses_previous_rows_for_unchanged_forms():
     client.response_etags["phq9"] = "p2"
     store.refresh()
 
-    assert sorted(store.frame()["uid"]) == ["S1", "S2", "S3"]
+    assert sorted(store.frame()["uid"]) == ["FOCUS:S1", "FOCUS:S2", "FOCUS:S3"]
     assert client.last_etags == {"bewell": "b1", "phq9": "p1"}
 
 
@@ -89,7 +96,7 @@ def test_refresh_failure_keeps_previous_counts():
     client.fetch_submissions = boom
     store.refresh()
 
-    assert list(store.frame()["uid"]) == ["S1"]
+    assert list(store.frame()["uid"]) == ["FOCUS:S1"]
 
 
 def test_frame_is_empty_with_expected_columns_before_first_refresh():
@@ -172,8 +179,8 @@ def test_refresh_through_real_client_with_narrow_system_payload(monkeypatch):
     store.refresh()
 
     frame = store.frame()
-    assert list(frame["uid"]) == ["S1"]
-    assert list(frame["school"]) == ["Focus"]
+    assert list(frame["uid"]) == ["FOCUS:S1"]
+    assert list(frame["school"]) == ["FOCUS"]
     # 00:30 BST on 1 September: the new academic year, not the old one.
     assert list(frame["period_id"]) == ["2025-2026"]
 
@@ -188,7 +195,7 @@ def test_refresh_writes_cache_that_a_fresh_store_loads(tmp_path):
     store = CountsStore(odk_client=offline, refresh_hours=0, cache_path=cache_path)
     frame = store.ensure_loaded()
 
-    assert sorted(frame["uid"]) == ["S1", "S2"]
+    assert sorted(frame["uid"]) == ["FOCUS:S1", "FOCUS:S2"]
     assert offline.fetch_count == 0
 
 
@@ -200,7 +207,7 @@ def test_ensure_loaded_fetches_when_there_is_no_cache(tmp_path):
 
     frame = store.ensure_loaded()
 
-    assert list(frame["uid"]) == ["S1"]
+    assert list(frame["uid"]) == ["FOCUS:S1"]
     assert client.fetch_count == 1
 
 
@@ -219,7 +226,7 @@ def test_failed_refresh_leaves_cache_untouched(tmp_path):
     reloaded = CountsStore(
         odk_client=MockODKClient(), refresh_hours=0, cache_path=cache_path
     )
-    assert list(reloaded.ensure_loaded()["uid"]) == ["S1"]
+    assert list(reloaded.ensure_loaded()["uid"]) == ["FOCUS:S1"]
 
 
 def test_startup_serves_cached_counts_before_first_poll(tmp_path, monkeypatch):
@@ -234,4 +241,114 @@ def test_startup_serves_cached_counts_before_first_poll(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "refresh", lambda: None)
     store.startup()
 
-    assert list(store.frame()["uid"]) == ["S1"]
+    assert list(store.frame()["uid"]) == ["FOCUS:S1"]
+
+
+def _two_schools_client():
+    return MockODKClient(
+        submissions_by_form={
+            "f1": pd.concat([_slim(["S1"], "Aaaaa1"), _slim(["S2", "S3"], "Bbbbb2")])
+        }
+    )
+
+
+def test_counts_store_drops_unknown_and_tallies(monkeypatch):
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: {"AAAAA1"})
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+
+    store.refresh()
+
+    assert list(store.frame()["uid"]) == ["AAAAA1:S1"]
+    assert store.unknown_schools() == {"BBBBB2": 2}
+
+
+def test_counts_store_recounts_when_school_added(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    client = _two_schools_client()
+    store = CountsStore(odk_client=client, refresh_hours=0)
+    store.refresh()
+
+    known.add("BBBBB2")
+    store.refresh()  # ODK answers 304 for the form: the held frames are re-split
+
+    assert len(store.frame()) == 3
+    assert store.unknown_schools() == {}
+
+
+def test_all_frame_keeps_unknown_schools_for_demo_seeding(monkeypatch):
+    """Demo seeding learns school IDs from the data, before any School exists."""
+    known: set[str] = set()
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    store.refresh()
+    assert store.frame().empty
+
+    assert set(store.all_frame()["school"]) == {"AAAAA1", "BBBBB2"}
+    known.update({"AAAAA1", "BBBBB2"})
+    store.reapply()
+
+    assert len(store.frame()) == 3
+
+
+def test_reapply_redoes_a_poll_split_with_the_old_known_set(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    store.refresh()
+    newer = pd.DataFrame(
+        {
+            "uid": ["N:S1", "N:S2"],
+            "school": ["AAAAA1", "BBBBB2"],
+            "period_id": ["2026-01"] * 2,
+        }
+    )
+    real_split = counts_module.split_unknown_schools
+    landed = []
+
+    def split_then_poll(frame, ids):
+        result = real_split(frame, ids)
+        if not landed:  # a poll that began before the school was added lands now
+            landed.append(True)
+            monkeypatch.setattr(
+                counts_module, "load_known_school_ids", lambda: {"AAAAA1"}
+            )
+            store._set_combined(newer)
+            monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+        return result
+
+    monkeypatch.setattr(counts_module, "split_unknown_schools", split_then_poll)
+    known.add("BBBBB2")
+    store.reapply()
+
+    assert list(store.frame()["uid"]) == ["N:S1", "N:S2"]
+    assert store.unknown_schools() == {}
+
+
+def test_poll_resplits_when_a_reapply_finished_during_its_split(monkeypatch):
+    known = {"AAAAA1"}
+    monkeypatch.setattr(counts_module, "load_known_school_ids", lambda: known)
+    store = CountsStore(odk_client=_two_schools_client(), refresh_hours=0)
+    newer = pd.DataFrame(
+        {
+            "uid": ["N:S1", "N:S2"],
+            "school": ["AAAAA1", "BBBBB2"],
+            "period_id": ["2026-01"] * 2,
+        }
+    )
+    real_split = counts_module.split_unknown_schools
+    landed = []
+
+    def split_then_reapply(frame, ids):
+        result = real_split(frame, ids)
+        if not landed:  # the poll loaded the old known set; a whole reapply lands
+            landed.append(True)
+            known.add("BBBBB2")
+            store.reapply()
+        return result
+
+    monkeypatch.setattr(counts_module, "split_unknown_schools", split_then_reapply)
+    store._set_combined(newer)
+
+    assert list(store.frame()["uid"]) == ["N:S1", "N:S2"]
+    assert store.unknown_schools() == {}

@@ -10,7 +10,9 @@ import { LoginPage } from "./routes/LoginPage";
 import { AuthCallbackPage } from "./routes/AuthCallbackPage";
 import { DashboardPage } from "./routes/DashboardPage";
 import { AdminPage } from "./routes/AdminPage";
+import { GenerateStudentLoginsPage } from "./routes/GenerateStudentLoginsPage";
 import { ClaimKeyPage } from "./routes/ClaimKeyPage";
+import { SurveysPage } from "./routes/SurveysPage";
 import { PlaygroundPage } from "./routes/PlaygroundPage";
 import { DEMO_MODE } from "./lib/api";
 
@@ -26,7 +28,12 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: "admin", element: <AdminPage /> },
       { path: "login", element: <LoginPage /> },
+      {
+        path: "generate-student-logins",
+        element: <GenerateStudentLoginsPage />,
+      },
       { path: "claim-key", element: <ClaimKeyPage /> },
+      { path: "surveys", element: <SurveysPage /> },
       ...(DEMO_MODE
         ? [{ path: "playground", element: <PlaygroundPage /> }]
         : []),

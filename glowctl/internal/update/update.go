@@ -248,7 +248,7 @@ func Run(ctx context.Context, o Options) (err error) {
 		sync = func(ctx context.Context, dir string) error { return syncForms(ctx, cfg, sec, dir, o.Out, step) }
 	}
 	if err := sync(ctx, newDir); err != nil {
-		step("WARNING: publishing the new release's ODK forms failed: %v\n"+
+		step("WARNING: publishing the new release's ODK forms or student survey links failed: %v\n"+
 			"[glowctl] the update itself succeeded; rerun `glowctl install --admin-email <an existing GLOW admin>` from %s to publish them", err, newDir)
 	}
 	step("new release dir: %s; %s now points to it (run glowctl from there from now on)", newDir, curPath)
@@ -256,7 +256,7 @@ func Run(ctx context.Context, o Options) (err error) {
 	return nil
 }
 
-// syncForms publishes releaseDir's odk-forms like install does.
+// syncForms publishes releaseDir's odk-forms and student links like install does.
 func syncForms(ctx context.Context, cfg *config.Config, sec state.Secrets, releaseDir string, out io.Writer, step func(string, ...any)) error {
 	kv, err := state.RuntimeEnv(cfg, sec, releaseDir)
 	if err != nil {
@@ -284,7 +284,10 @@ func syncForms(ctx context.Context, cfg *config.Config, sec state.Secrets, relea
 	} else {
 		step("published forms: %s", strings.Join(uploaded, ", "))
 	}
-	return nil
+	step("ensuring student survey links")
+	_, surveyForms := state.ODKPublic(cfg)
+	return odk.EnsurePublicLinks(ctx, c, tok, odk.RequiredProjectID, surveyForms,
+		filepath.Join(cfg.StateDir, odk.PublicLinksDir, "links.json"), out)
 }
 
 // runningHere refuses a release dir other than the running one: deployment.json

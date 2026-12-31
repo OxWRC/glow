@@ -8,10 +8,25 @@ services:
     volumes:
       - seed_gen_odk_postgres:/var/lib/postgresql/data
 
+  # ODK emails each new user; without a sink, user creation 500s.
+  odk-service:
+    environment:
+      EMAIL_HOST: mail
+      EMAIL_PORT: "1025"
+      EMAIL_IGNORE_TLS: "true"
+
+  mail:
+    image: axllent/mailpit:v1.27
+    networks:
+      - odk_internal
+
   nginx:
+    # Behind Caddy, ODK nginx speaks plain HTTP on 80 (SSL_TYPE=upstream);
+    # pin the domain to the Host header the seed scripts send.
+    environment:
+      DOMAIN: odk.local
     ports: !override
       - "18080:80"
-      - "18443:443"
 
 volumes:
   seed_gen_odk_postgres:

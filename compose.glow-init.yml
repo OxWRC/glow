@@ -2,7 +2,7 @@
 # compose.test.yml (CI) via `extends`. Never applied directly with `-f`,
 # only referenced through `extends.file`.
 #
-# glow-init creates the Glow admin user and syncs schools from the ODK-seeded
+# glow-init creates the Glow admin user and seeds demo schools from the ODK-seeded
 # data once `api` is healthy, then exits. Each extending file supplies its
 # own `depends_on`, `networks`, and `command` -- `extends` does not carry
 # `depends_on` across files, and list fields like `command` are replaced

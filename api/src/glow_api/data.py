@@ -155,6 +155,7 @@ class DataStore:
 
         This method is called once during data loading to prepare the analytic dataset.
         """
+        from glow_api.known_schools import load_known_school_ids, split_unknown_schools
         from glow_api.normalization import normalize_submissions
 
         if not hasattr(self, "_observed_periods"):
@@ -162,6 +163,8 @@ class DataStore:
 
         # Normalize submissions (add period_id column)
         df = normalize_submissions(df)
+        # Silent here: the counts store owns the unknown-schools report.
+        df, _ = split_unknown_schools(df, load_known_school_ids())
 
         # Materialize one analytic row per uid+school+period for real multi-form ODK data.
         if "__xmlFormId" in df.columns and "createdAt" in df.columns:

@@ -30,6 +30,40 @@ func envQuote(v string) (string, error) {
 	return v, nil
 }
 
+// DefaultSurveyFormIDs are the forms offered to students, in order.
+const DefaultSurveyFormIDs = "demographics_questionnaire,bewell_questionnaire,phq9_questionnaire"
+
+// odkPublicPort is the HTTPS port browsers use for odk.<domain>.
+func odkPublicPort(cfg *config.Config) string {
+	if cfg.TLSMode == "off" {
+		return "443" // operator terminates TLS on the public 443
+	}
+	return strconv.Itoa(cfg.HTTPSPort)
+}
+
+// ODKPublic returns the browser-facing ODK URL (no trailing slash) and the
+// survey form IDs, applying the defaults for unset glow.env keys.
+func ODKPublic(cfg *config.Config) (string, []string) {
+	u := strings.TrimRight(cfg.ODKPublicURL, "/")
+	if u == "" {
+		u = "https://odk." + cfg.Domain
+		if p := odkPublicPort(cfg); p != "443" {
+			u += ":" + p
+		}
+	}
+	raw := cfg.SurveyFormIDs
+	if raw == "" {
+		raw = DefaultSurveyFormIDs
+	}
+	var forms []string
+	for _, f := range strings.Split(raw, ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			forms = append(forms, f)
+		}
+	}
+	return u, forms
+}
+
 // RuntimeEnv builds the runtime.env content as ordered KEY=VALUE pairs.
 func RuntimeEnv(cfg *config.Config, s Secrets, releaseDir string) ([][2]string, error) {
 	d := cfg.Domain
@@ -46,10 +80,8 @@ func RuntimeEnv(cfg *config.Config, s Secrets, releaseDir string) ([][2]string, 
 	if cfg.Demo {
 		odkEmail, adminEmail = "api@glow.local", "admin@glow.local"
 	}
-	odkPort := strconv.Itoa(cfg.HTTPSPort)
-	if cfg.TLSMode == "off" {
-		odkPort = "443" // operator terminates TLS on the public 443
-	}
+	odkPort := odkPublicPort(cfg)
+	publicURL, surveyForms := ODKPublic(cfg)
 	smtpFrom := cfg.SMTP.From
 	if smtpFrom == "" {
 		smtpFrom = "no-reply@" + d
@@ -100,6 +132,8 @@ func RuntimeEnv(cfg *config.Config, s Secrets, releaseDir string) ([][2]string, 
 		{"GLOW_ODK_API_URL", "http://nginx"},
 		{"GLOW_ODK_HOST_HEADER", "odk." + d},
 		{"GLOW_ODK_VERIFY_SSL", "false"},
+		{"GLOW_ODK_PUBLIC_URL", publicURL},
+		{"GLOW_SURVEY_FORM_IDS", strings.Join(surveyForms, ",")},
 	}
 	if cfg.Registry != "" {
 		kv = append(kv, [2]string{"GLOW_REGISTRY", cfg.Registry})

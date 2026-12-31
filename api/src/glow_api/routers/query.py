@@ -75,7 +75,9 @@ def query_get(
         school_name = school.odk_school_id
     else:
         if not settings.DEMO_MODE:
-            raise PermissionError("Anonymous queries are not permitted when not in demo mode.")
+            raise PermissionError(
+                "Anonymous queries are not permitted when not in demo mode."
+            )
         request_context.record_event(
             "auth_assessed", outcome="anonymous", success=None, school_id=None
         )

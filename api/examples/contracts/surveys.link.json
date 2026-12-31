@@ -1,0 +1,14 @@
+{
+  "id": "surveys.link",
+  "method": "GET",
+  "path": "/surveys/{form_id}/link",
+  "status": 200,
+  "request_model": null,
+  "response_model": "SurveyLink",
+  "request": null,
+  "response": {
+    "form_id": "demographics_questionnaire",
+    "title": "Demographics",
+    "url": "https://odk.example.org/-/AbC123?st=token1"
+  }
+}

@@ -40,6 +40,10 @@ type Config struct {
 	SMTP           SMTPConfig
 	Registry       string
 	Version        string
+	// ODKPublicURL and SurveyFormIDs are the raw GLOW_ODK_PUBLIC_URL and
+	// GLOW_SURVEY_FORM_IDS; empty means the default (see state.ODKPublic).
+	ODKPublicURL  string
+	SurveyFormIDs string
 	// Instance names a second (third...) stack on one host: compose project
 	// glow-<instance>. Empty = the default project glow.
 	Instance string
@@ -176,6 +180,13 @@ func Load(path string) (*Config, error) {
 			c.Registry = v
 		case "GLOW_VERSION":
 			c.Version = v
+		case "GLOW_ODK_PUBLIC_URL":
+			c.ODKPublicURL = v
+		case "GLOW_SURVEY_FORM_IDS":
+			c.SurveyFormIDs = v
+			if strings.Trim(v, ", \t") == "" {
+				c.errs = append(c.errs, fmt.Errorf("%s: must list at least one ODK form ID", k))
+			}
 		default:
 			c.errs = append(c.errs, fmt.Errorf("%s: unknown key (typo?)", k))
 		}
@@ -255,6 +266,11 @@ func (c *Config) Validate() []error {
 		}
 	default:
 		add("GLOW_TLS_MODE: %q must be acme, files or off", c.TLSMode)
+	}
+	if c.ODKPublicURL != "" {
+		if u, err := url.Parse(c.ODKPublicURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			add("GLOW_ODK_PUBLIC_URL: %q must be an http(s):// URL", c.ODKPublicURL)
+		}
 	}
 	if _, err := time.LoadLocation(c.PeriodTimezone); err != nil || c.PeriodTimezone == "" || c.PeriodTimezone == "Local" {
 		add("GLOW_PERIOD_TIMEZONE: %q is not an IANA timezone name", c.PeriodTimezone)

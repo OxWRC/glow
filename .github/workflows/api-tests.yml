@@ -31,3 +31,7 @@ jobs:
 
       - name: Run tests
         run: pytest
+
+      # Forms check-constraint guard and seed-data helpers (import glow_api).
+      - name: Run scripts/odk tests
+        run: pytest ../scripts/odk -q

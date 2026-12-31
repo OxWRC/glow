@@ -59,7 +59,7 @@ class SchoolCreate(BaseModel):
     name: str
     size: Optional[str] = None
     category: Optional[str] = None
-    odk_school_id: Optional[str] = None
+    model_config = {"extra": "forbid"}
 
 
 class SchoolRead(BaseModel):
@@ -83,9 +83,9 @@ class SchoolUpdate(BaseModel):
     name: Optional[str] = None
     size: Optional[str] = None
     category: Optional[str] = None
-    odk_school_id: Optional[str] = None
     geographical_neighbor_ids: Optional[list[int]] = None
     statistical_neighbor_ids: Optional[list[int]] = None
+    model_config = {"extra": "forbid"}
 
 
 # ---------------------------------------------------------------------------
@@ -268,6 +268,40 @@ class VintageRead(BaseModel):
     dataset_version: str
     row_count: int
     created_by_username: Optional[str] = None
+
+
+class StudentIdPrefixCreated(BaseModel):
+    prefix: str
+    odk_school_id: str
+
+
+class Survey(BaseModel):
+    form_id: str
+    title: str
+
+
+class SurveyListResponse(BaseModel):
+    school: str
+    surveys: list[Survey]
+
+
+class SurveyLink(BaseModel):
+    form_id: str
+    title: str
+    url: str
+
+
+class UnknownSchool(BaseModel):
+    odk_school_id: str
+    count: int
+
+
+class UnknownSchoolsResponse(BaseModel):
+    """Submissions dropped for naming a school with no School row. Counts are
+    rows, never students; no student IDs appear."""
+
+    total: int
+    schools: list[UnknownSchool]
 
 
 class AuditEventRead(BaseModel):

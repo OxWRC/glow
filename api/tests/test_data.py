@@ -5,6 +5,7 @@ import threading
 import pandas as pd
 import pytest
 
+from glow_api.database import create_demo_school
 import glow_api.data as data_module
 from glow_api.data import DataStore
 from glow_api.settings import settings
@@ -247,6 +248,12 @@ class TestComputeDerivedScores:
 
 class TestDataStore:
     """Test the DataStore class functionality."""
+
+    @pytest.fixture(autouse=True)
+    def _school_a(self, db_session):
+        create_demo_school(
+            db_session, name="School A", odk_school_id="SCHOOL A", commit=True
+        )
 
     def test_init(self):
         """Test DataStore initialization."""
@@ -716,14 +723,16 @@ class TestDataStoreIntegration:
         # Verify a few totals manually
         # First row: S001, wave 1, bw_wbeing values: 3, 4, 2
         first_row = sample_df[
-            (sample_df["uid"] == "S001") & (sample_df["wave"] == 1)
+            (sample_df["uid"] == "FOCUS SCHOOL ACADEMY:S001") & (sample_df["wave"] == 1)
         ].iloc[0]
         assert first_row["bw_wbeing_total"] == 9  # 3 + 4 + 2
 
     def test_multiple_waves_preserved(self, sample_df):
         """Test that derived scores work correctly across multiple waves."""
         # Get both waves for student S001
-        s001_data = sample_df[sample_df["uid"] == "S001"].sort_values("wave")
+        s001_data = sample_df[
+            sample_df["uid"] == "FOCUS SCHOOL ACADEMY:S001"
+        ].sort_values("wave")
 
         assert len(s001_data) == 2
 
@@ -806,7 +815,7 @@ class TestPeriodDerivation:
         assert "d_sex" in normalized.columns
 
         # Original values should be unchanged
-        assert normalized.loc[0, "uid"] == "S001"
+        assert normalized.loc[0, "uid"] == "SCHOOL A:S001"
         assert normalized.loc[0, "bw_wbeing_1"] == 3
 
 

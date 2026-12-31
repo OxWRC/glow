@@ -6,6 +6,7 @@ import threading
 import pandas as pd
 from fastapi import status
 
+from glow_api import check_digit
 from glow_api.canonical_query import normalize_query
 from glow_api.database import create_user
 
@@ -111,6 +112,25 @@ def test_admin_create_user(admin_client, sample_schools):
     assert user["username"] == "analyst@school.org"
     assert alpha_id in user["school_ids"]
     assert "Focus School Academy" in user["school_names"]
+
+
+def test_admin_create_school_ignores_or_rejects_odk_school_id(admin_client):
+    rejected = admin_client.post(
+        "/admin/schools", json={"name": "New", "odk_school_id": "ABCDE0"}
+    )
+    assert rejected.status_code == 422
+
+    created = admin_client.post("/admin/schools", json={"name": "New"})
+    assert created.status_code == 201
+    assert check_digit.is_valid(created.json()["odk_school_id"])
+
+
+def test_admin_update_school_cannot_change_odk_school_id(admin_client, sample_schools):
+    school = sample_schools["Focus School Academy"]
+    resp = admin_client.put(
+        f"/admin/schools/{school.id}", json={"odk_school_id": "ABCDE0"}
+    )
+    assert resp.status_code == 422
 
 
 def test_admin_update_user(admin_client, sample_schools):
@@ -677,3 +697,30 @@ def test_admin_create_user_duplicate_email_conflicts(admin_client):
     assert first.status_code == status.HTTP_201_CREATED
     second = admin_client.post("/admin/users", json={"email": "DUP@school.org"})
     assert second.status_code == status.HTTP_409_CONFLICT
+
+
+def test_admin_unknown_schools_endpoint(admin_client):
+    from glow_api.counts_store import get_counts_store
+    from glow_api.main import app
+
+    store = app.dependency_overrides[get_counts_store]()
+    store._unknown = {"BBBBB2": 2, "": 5}
+
+    response = admin_client.get("/admin/unknown-schools")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 7,
+        "schools": [
+            {"odk_school_id": "", "count": 5},
+            {"odk_school_id": "BBBBB2", "count": 2},
+        ],
+    }
+
+
+def test_unknown_schools_refused_to_school_user(client):
+    assert client.get("/admin/unknown-schools").status_code == 403
+
+
+def test_unknown_schools_requires_authentication(auth_client):
+    assert auth_client.get("/admin/unknown-schools").status_code == 401

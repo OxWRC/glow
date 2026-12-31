@@ -9,14 +9,18 @@ from pathlib import Path
 
 import pandas as pd
 from alembic.config import Config
-from sqlalchemy import create_engine, or_
+from sqlalchemy import create_engine, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
+from glow_api import check_digit
+from glow_api.demo_schools import demo_school_name, is_demo_school
 from glow_api.metadata_models import (
     ApiKey,
     School,
+    StudentIdPrefix,
     User,
     school_geographical_neighbors,
     school_statistical_neighbors,
@@ -250,14 +254,68 @@ def get_school_by_id(db: Session, school_id: int) -> School | None:
     return db.query(School).filter(School.id == school_id).first()
 
 
+def _count_prefixes(db: Session, school_id: int) -> int:
+    return (
+        db.query(func.count(StudentIdPrefix.id))
+        .filter(StudentIdPrefix.school_id == school_id)
+        .scalar()
+    )
+
+
+MAX_PREFIX_LEN = 4  # student ID max 9 = prefix + 4 random + 1 check
+
+
+class PrefixesExhausted(Exception):
+    pass
+
+
+def reserve_student_id_prefix(db: Session, school: School, user_id: int) -> str:
+    """Reserve the school's next unused prefix. A concurrent reservation of the
+    same prefix hits the unique constraint; retry with a fresh count."""
+    attempts = 5
+    for attempt in range(attempts):
+        # shortcut: index = row count assumes prefix rows are never deleted
+        # (except by school cascade); use max index + 1 if a deletion path is added.
+        prefix = check_digit.prefix_for_index(_count_prefixes(db, school.id))
+        if len(prefix) > MAX_PREFIX_LEN:
+            raise PrefixesExhausted(school.id)
+        db.add(StudentIdPrefix(school_id=school.id, prefix=prefix, created_by=user_id))
+        try:
+            db.commit()
+            return prefix
+        except IntegrityError:
+            db.rollback()
+    raise RuntimeError(f"Could not reserve a prefix after {attempts} attempts")
+
+
 def create_school(
     db: Session,
+    *,
     name: str,
     size: str | None = None,
     category: str | None = None,
-    odk_school_id: str | None = None,
     commit: bool = True,
 ) -> School:
+    """Create a school with a generated, unique odk_school_id."""
+    while True:
+        code = check_digit.random_code(3)
+        if get_school_by_odk_school_id(db, code) is None:
+            break
+    return create_demo_school(
+        db, name=name, odk_school_id=code, size=size, category=category, commit=commit
+    )
+
+
+def create_demo_school(
+    db: Session,
+    *,
+    name: str,
+    odk_school_id: str,
+    size: str | None = None,
+    category: str | None = None,
+    commit: bool,
+) -> School:
+    """Demo seeding only: keep the data's own school ID."""
     school = School(
         name=name, size=size, category=category, odk_school_id=odk_school_id
     )
@@ -273,7 +331,6 @@ def update_school(
     name: str | None = None,
     size: str | None = None,
     category: str | None = None,
-    odk_school_id: str | None = None,
     commit: bool = True,
 ) -> School:
     if name is not None:
@@ -282,8 +339,6 @@ def update_school(
         school.size = size
     if category is not None:
         school.category = category
-    if odk_school_id is not None:
-        school.odk_school_id = odk_school_id
     db.commit() if commit else db.flush()
     db.refresh(school)
     return school
@@ -330,47 +385,6 @@ def set_statistical_neighbors(
     db.commit() if commit else db.flush()
     db.refresh(school)
     return school
-
-
-def extract_schools_from_dataframe(
-    db: Session, df: pd.DataFrame, commit: bool = True
-) -> list[School]:
-    """Extract unique ODK school values from a DataFrame and create School records.
-
-    Matches/links by odk_school_id (the raw ODK "school" field value), not by
-    display name, so a school already renamed by an admin doesn't get
-    re-created as a duplicate. Falls back to matching by name for schools
-    created before odk_school_id existed (name == the raw ODK value back
-    then) and backfills their odk_school_id, rather than colliding with
-    them on the name uniqueness constraint.
-
-    Returns list of created/existing schools.
-    """
-    if "school" not in df.columns:
-        raise ValueError("DataFrame does not contain 'school' column")
-
-    unique_schools = df["school"].dropna().unique()
-    created_schools = []
-
-    for odk_school_id in sorted(unique_schools):
-        existing = get_school_by_odk_school_id(db, odk_school_id)
-        if existing is None:
-            legacy = get_school_by_name(db, odk_school_id)
-            if legacy is not None and legacy.odk_school_id is None:
-                created_schools.append(
-                    update_school(
-                        db, legacy, odk_school_id=odk_school_id, commit=commit
-                    )
-                )
-                continue
-            school = create_school(
-                db, name=odk_school_id, odk_school_id=odk_school_id, commit=commit
-            )
-            created_schools.append(school)
-        else:
-            created_schools.append(existing)
-
-    return created_schools
 
 
 # API key CRUD operations
@@ -466,19 +480,16 @@ def grant_admins_all_schools(db: Session, commit: bool = True) -> int:
 
 def sync_schools(
     db: Session,
-    df: pd.DataFrame,
     min_geographical: int = 2,
     min_statistical: int = 2,
     rng: random.Random | None = None,
     commit: bool = True,
 ) -> list[School]:
-    """Extract schools from df, top up neighbours, grant admins all schools.
+    """Top up neighbours and grant admins all schools. Never creates schools.
 
-    Pass a seeded `rng` for reproducible neighbour assignment. Raises
-    ValueError if df has no 'school' column.
+    Pass a seeded `rng` for reproducible neighbour assignment.
     """
     rng = rng or random
-    extract_schools_from_dataframe(db, df, commit=commit)
     schools = sorted(list_schools(db), key=lambda s: s.id)
 
     for school in schools:
@@ -503,7 +514,8 @@ def sync_schools(
 
 
 def seed_demo(db: Session, df: pd.DataFrame) -> None:
-    """Reset to the demo state: only schools from df, one `admin` user."""
+    """Reset to the demo state: one school per school ID in df, named from
+    the demo seed plan (other codes get no school), and one `admin` user."""
     try:
         for table in (
             ApiKey.__table__,
@@ -514,7 +526,18 @@ def seed_demo(db: Session, df: pd.DataFrame) -> None:
             School.__table__,
         ):
             db.execute(table.delete())
-        sync_schools(db, df, rng=random.Random(0), commit=False)
+        if "school" not in df.columns:
+            raise ValueError("DataFrame does not contain 'school' column")
+        for odk_school_id in sorted(df["school"].dropna().unique()):
+            if not is_demo_school(odk_school_id):
+                continue  # left for the unknown-school drop
+            create_demo_school(
+                db,
+                name=demo_school_name(odk_school_id),
+                odk_school_id=odk_school_id,
+                commit=False,
+            )
+        sync_schools(db, rng=random.Random(0), commit=False)
         create_user(db, username="admin", is_admin=True, commit=False)
         grant_admins_all_schools(db, commit=False)
         db.commit()

@@ -88,8 +88,11 @@ This keeps ODK Central isolated from the dashboard while still allowing API-medi
 | `GLOW_ODK_API_EMAIL` | `test@example.com` | ODK Central admin email |
 | `GLOW_ODK_API_PASSWORD` | `test-password` | ODK Central admin password |
 | `GLOW_ODK_PROJECT_ID` | `1` | ODK Central project ID |
+| `GLOW_ODK_PUBLIC_URL` | `http://localhost:8080` | Browser-facing ODK Central origin used in the public survey links on `/surveys` (compose: `https://odk.<GLOW_DOMAIN>:<ODK_PUBLIC_HTTPS_PORT>`) |
+| `GLOW_ODK_PUBLIC_LINKS_FILE` | empty | JSON `{form_id: {title, token}}` of student link tokens written by `glowctl` (compose: `/var/lib/glow-odk-public-links/links.json`); the API reads each form's `enketoId` live to build the link. A form missing from it shows as unavailable; only with no file (dev) does the API look links up live, which needs a Project Manager account |
+| `GLOW_SURVEY_FORM_IDS` | `demographics_questionnaire,bewell_questionnaire,phq9_questionnaire` | ODK form IDs offered to students on `/surveys`, in order |
 | `GLOW_ODK_FORM_ID` | `bewell_questionnaire` | ODK form ID |
-| `GLOW_DATA_CACHE_PATH` | *(none)* | Optional path for the live-counts cache (e.g., `/data/cache.parquet`); `glow-api demo reset` / `schools sync` seed schools from it |
+| `GLOW_DATA_CACHE_PATH` | *(none)* | Optional path for the live-counts cache (e.g., `/data/cache.parquet`); `glow-api demo reset` seeds demo schools from it |
 | `GLOW_DATA_REFRESH_HOURS` | `1` | How often to poll ODK Central for live collection counts (`uid`/`school`/date only). The full dataset is fetched only when a vintage is cut |
 | `GLOW_MIN_N` | `5` | Minimum distinct student count for suppression |
 | `GLOW_SECRET_KEY` | *(insecure default)* | JWT signing secret — **must be set in production** |
@@ -108,6 +111,9 @@ This keeps ODK Central isolated from the dashboard while still allowing API-medi
 |---|---|---|---|
 | `GET` | `/health` | — | Health check |
 | `GET` | `/schools` | User | List schools with query options |
+| `POST` | `/schools/{id}/student-id-prefixes` | School user | Reserve the next student ID prefix for a school (admins and API keys are refused) |
+| `GET` | `/surveys?school=` | — | Public survey links for a school ID |
+| `GET` | `/admin/unknown-schools` | Admin | Submissions dropped because their school is unknown |
 | `POST` | `/query` | User | Execute query with blanket suppression |
 | `GET` | `/admin/users` | Admin | List users |
 | `POST` | `/admin/users` | Admin | Create user |
@@ -146,6 +152,14 @@ glow-api users update alice@example.org --schools "Greenwood" --admin
 
 # Delete a user
 glow-api users delete alice@example.org
+
+# Create a school (the API generates its school ID); list schools
+glow-api schools create "Greenwood" --size medium --category academy
+glow-api schools list
+
+# Top up neighbour links and grant admins access to all schools
+# (never creates schools; --create-users adds a login user per school)
+glow-api schools sync
 
 # Validate configuration (OIDC, vintages dir, etc.)
 glow-api config check

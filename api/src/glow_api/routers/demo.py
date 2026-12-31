@@ -94,13 +94,15 @@ def demo_reset(
     db: Session = Depends(get_db), counts: CountsStore = Depends(get_counts_store)
 ) -> None:
     # School names only, so the slim counts data is enough - no vintage needed.
-    df = counts.frame()
+    # all_frame: no School rows exist yet to keep the data's own schools.
+    df = counts.all_frame()
     if df.empty:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Data not loaded yet; cannot reset demo",
         )
     seed_demo(db, df)
+    counts.reapply()
 
 
 @router.get("/export/raw", response_model=RawExportResponse)

@@ -24,7 +24,7 @@ from tests.mock_odk import MockODKClient
 _COUNTS_DF = pd.DataFrame(
     {
         "uid": [f"F{i}" for i in range(6)] + [f"N{i}" for i in range(3)],
-        "school": ["Focus School Academy"] * 6 + ["Neighbouring School"] * 3,
+        "school": ["FOCUS SCHOOL ACADEMY"] * 6 + ["NEIGHBOURING SCHOOL"] * 3,
         "period_id": ["2026-W01"] * 9,
     }
 )

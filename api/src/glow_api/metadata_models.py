@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Table,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.types import TypeDecorator
@@ -133,6 +134,28 @@ class AuditEvent(Base):
     action = Column(String, nullable=False)  # e.g. "user.create"
     status_code = Column(Integer, nullable=True)  # Null outside HTTP requests
     details = Column(JSON, nullable=True)
+
+
+class StudentIdPrefix(Base):
+    """A prefix handed to a school's staff for generating student IDs. The
+    unique constraint makes concurrent reservations collide, not duplicate."""
+
+    __tablename__ = "student_id_prefixes"
+    __table_args__ = (UniqueConstraint("school_id", "prefix"),)
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(
+        Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False
+    )
+    prefix = Column(String, nullable=False)
+    created_at = Column(
+        UTCDateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+    # Null once the reserving user is deleted; the prefix row must stay, as
+    # the row count drives the next prefix.
+    created_by = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class School(Base):

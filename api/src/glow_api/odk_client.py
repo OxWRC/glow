@@ -1,7 +1,9 @@
 """ODK Central client for fetching multi-form submissions and metadata."""
 
+import json
 import logging
 import os
+import time
 from datetime import datetime, timezone
 from json import JSONDecodeError
 from typing import Any, Dict, Optional
@@ -13,7 +15,28 @@ import pandas as pd
 import requests
 import urllib3
 
+from glow_api.settings import settings
+
 logger = logging.getLogger(__name__)
+
+PUBLIC_LINK_NAME = "GLOW students"
+LINK_SUCCESS_TTL = 3600.0
+LINK_FAILURE_TTL = 30.0
+_warned_missing_links_file = False
+
+
+def read_public_links() -> Optional[dict[str, dict[str, str]]]:
+    """glowctl's {form_id: {title, token}} file, or None when there is none (dev).
+
+    Not cached here: callers read it per call, and glowctl rewrites it
+    atomically on install/update.
+    """
+    path = settings.ODK_PUBLIC_LINKS_FILE
+    if not path or not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return json.load(f)
+
 
 # Disable SSL warnings if SSL verification is disabled
 if os.getenv("GLOW_ODK_VERIFY_SSL", "true").lower() == "false":
@@ -50,6 +73,11 @@ class ODKClient:
         self.password = password
         self.project_id = project_id
         self.verify_ssl = verify_ssl
+        # form_id -> (expires_at, file token, (title, url) or None for a recent failure)
+        self._public_links: dict[
+            str, tuple[float, Optional[str], Optional[tuple[str, str]]]
+        ] = {}
+        self._clock = time.monotonic
 
         # ODK's nginx routes by server_name; anything else hits its 421 catch-all.
         self.default_headers = {"Host": host_header} if host_header else {}
@@ -107,6 +135,89 @@ class ODKClient:
         request = requests.get(*args, auth=(self.username, self.password), **kwargs)
         request.raise_for_status()
         return request
+
+    def post(self, *args, **kwargs) -> requests.Response:
+        kwargs.setdefault("verify", self.verify_ssl)
+        kwargs["headers"] = {**self.default_headers, **kwargs.get("headers", {})}
+        kwargs.setdefault("timeout", 30)
+        response = requests.post(*args, auth=(self.username, self.password), **kwargs)
+        response.raise_for_status()
+        return response
+
+    def get_public_form_link(self, form_id: str) -> tuple[str, str]:
+        """Return (title, URL) of the shared student link for a form.
+
+        The token comes from glowctl's links file: listing and creating public
+        links needs Project Manager, which the API's ODK account lacks in
+        production. Only with no file at all (dev) does it reuse the first
+        live "GLOW students" link, else create one. The form read (Viewer)
+        gives the enketoId and title. Successes are cached for an hour,
+        failures for 30 seconds so a broken form isn't queried on every view.
+        shortcut: in-memory, per-process cache, move to a shared store if the
+        API runs more than one worker.
+        """
+        global _warned_missing_links_file
+        now = self._clock()
+        links_file = read_public_links()  # every call: a rewrite must win
+        token = (links_file or {}).get(form_id, {}).get("token")
+        no_file = links_file is None and bool(settings.ODK_PUBLIC_LINKS_FILE)
+        if no_file and not _warned_missing_links_file:
+            _warned_missing_links_file = True
+            logger.warning(
+                "Survey links file %s is missing (rerun glowctl install); "
+                "falling back to live /public-links lookups, which a Viewer can't do",
+                settings.ODK_PUBLIC_LINKS_FILE,
+            )
+        hit = self._public_links.get(form_id)
+        if hit and hit[0] > now and hit[1] == token:
+            if hit[2] is None:
+                raise RuntimeError(f"Public link for {form_id} recently failed")
+            return hit[2]
+        try:
+            result = self._resolve_public_link(form_id, links_file)
+        except Exception as err:
+            if no_file:
+                logger.warning("Could not resolve survey link for %s: %s", form_id, err)
+            else:
+                logger.exception("Could not resolve survey link for form %s", form_id)
+            self._public_links[form_id] = (now + LINK_FAILURE_TTL, token, None)
+            raise
+        self._public_links[form_id] = (now + LINK_SUCCESS_TTL, token, result)
+        return result
+
+    def _resolve_public_link(
+        self, form_id: str, links_file: Optional[dict[str, dict[str, str]]]
+    ) -> tuple[str, str]:
+        form_url = f"{self.base_url}/v1/projects/{self.project_id}/forms/{form_id}"
+        token = (links_file or {}).get(form_id, {}).get("token")
+        if links_file is not None and not token:
+            # Listing/creating links needs Project Manager; the API is a Viewer.
+            raise RuntimeError(f"No link token for {form_id}; rerun glowctl install")
+        form = self.get(form_url).json()
+        if not form.get("enketoId"):
+            raise RuntimeError(f"Form {form_id} is not registered with Enketo yet")
+        if not token:
+            links = self.get(f"{form_url}/public-links").json()
+            link = (
+                next(
+                    (
+                        link
+                        for link in links
+                        if link.get("displayName") == PUBLIC_LINK_NAME
+                        and link.get("token")
+                    ),
+                    None,
+                )
+                or self.post(
+                    f"{form_url}/public-links",
+                    json={"displayName": PUBLIC_LINK_NAME, "once": False},
+                ).json()
+            )
+            token = link["token"]
+        return (
+            form.get("name") or form_id,
+            f"{settings.ODK_PUBLIC_URL.rstrip('/')}/-/{form['enketoId']}?st={token}",
+        )
 
     def _list_forms(self) -> list[dict[str, Any]]:
         """List forms visible in the configured project."""

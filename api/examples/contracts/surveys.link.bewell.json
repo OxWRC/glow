@@ -1,0 +1,14 @@
+{
+  "id": "surveys.link.bewell",
+  "method": "GET",
+  "path": "/surveys/{form_id}/link",
+  "status": 200,
+  "request_model": null,
+  "response_model": "SurveyLink",
+  "request": null,
+  "response": {
+    "form_id": "bewell_questionnaire",
+    "title": "BeWell",
+    "url": "https://odk.example.org/-/DeF456?st=token2"
+  }
+}

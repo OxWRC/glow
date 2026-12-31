@@ -1,0 +1,22 @@
+{
+  "id": "surveys.list",
+  "method": "GET",
+  "path": "/surveys",
+  "status": 200,
+  "request_model": null,
+  "response_model": "SurveyListResponse",
+  "request": null,
+  "response": {
+    "school": "K7MP",
+    "surveys": [
+      {
+        "form_id": "demographics_questionnaire",
+        "title": "Demographics"
+      },
+      {
+        "form_id": "bewell_questionnaire",
+        "title": "BeWell"
+      }
+    ]
+  }
+}
