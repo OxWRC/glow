@@ -237,6 +237,28 @@ describe("SurveysPage", () => {
     expect(screen.queryByText(UID)).toBeNull();
   });
 
+  it("Use different IDs keeps the IDs to edit", async () => {
+    server.use(...ok);
+    const next = withCheck("7K3MA");
+    setup(`#school=${SCHOOL}&uid=${UID}`);
+    await settled("link");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use different IDs" }),
+    );
+    const value = (label: string) =>
+      (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect(value("School ID")).toBe(SCHOOL);
+    expect(value("Student ID")).toBe(UID);
+    const uidInput = screen.getByLabelText("Student ID");
+    await userEvent.clear(uidInput);
+    await userEvent.type(uidInput, next);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show my surveys" }),
+    );
+    const [first] = await settled("link");
+    expect(first.getAttribute("href")).toContain(`=${next}&`);
+  });
+
   it("explains an unknown school", async () => {
     server.use(
       http.get("http://api.test/surveys", () =>

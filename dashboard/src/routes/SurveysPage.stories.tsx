@@ -65,6 +65,26 @@ export const ManualEntry: Story = {
   },
 };
 
+export const ChangeOneId: Story = {
+  args: { hash: `#school=${SCHOOL}&uid=${UID}` },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const next = withCheck("7K3MA");
+    await userEvent.click(
+      await c.findByRole("button", { name: "Use different IDs" }),
+    );
+    await expect(c.getByRole("textbox", { name: "School ID" })).toHaveValue(
+      SCHOOL,
+    );
+    const uid = c.getByRole("textbox", { name: "Student ID" });
+    await expect(uid).toHaveValue(UID);
+    await userEvent.clear(uid);
+    await userEvent.type(uid, next);
+    await userEvent.click(c.getByRole("button", { name: "Show my surveys" }));
+    await expect(await c.findByText(next)).toBeVisible();
+  },
+};
+
 export const UnknownSchool: Story = {
   args: { hash: `#school=${SCHOOL}&uid=${UID}` },
   parameters: {

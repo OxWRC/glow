@@ -167,9 +167,10 @@ function Surveys({ hash }: { hash: string }) {
               type="button"
               className="btn-secondary"
               onClick={() => {
+                // Fields keep the IDs, so changing one is easy; the fragment
+                // stays until the next submit (clearing it remounts empty).
                 setAttempt(null);
                 setResult(null);
-                navigate({ hash: "" }, { replace: true });
               }}
             >
               {t("surveys.change")}
