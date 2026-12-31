@@ -7,6 +7,8 @@ on:
 # First release checklist: GHCR packages pushed with GITHUB_TOKEN start private.
 # After the first push set each glow-* package to Public and link it to this
 # repo (package settings); the "Verify anonymous pull" step fails otherwise.
+# A breaking release whose notes document a reset (no upgrade path for data)
+# sets RESET_UPTO in scripts/e2e_upgrade.sh to the release it breaks from.
 permissions: {}
 
 env:

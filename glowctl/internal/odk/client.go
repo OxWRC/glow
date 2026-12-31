@@ -203,8 +203,23 @@ func (c *Client) UserByEmail(ctx context.Context, token, email string) (int, err
 	return 0, nil
 }
 
-// ViewerRole is ODK's Project Viewer role id.
-const ViewerRole = 2
+// RoleID returns the id of the role ODK knows by system name (e.g. "viewer"):
+// ids are not fixed by name, so never hardcode them.
+func (c *Client) RoleID(ctx context.Context, token, system string) (int, error) {
+	var rs []struct {
+		ID     int    `json:"id"`
+		System string `json:"system"`
+	}
+	if err := c.getJSON(ctx, "/v1/roles", token, &rs); err != nil {
+		return 0, err
+	}
+	for _, r := range rs {
+		if r.System == system {
+			return r.ID, nil
+		}
+	}
+	return 0, fmt.Errorf("ODK has no %q role", system)
+}
 
 // HasAssignment reports whether actor holds roleID on the project.
 func (c *Client) HasAssignment(ctx context.Context, token string, project, roleID, actor int) (bool, error) {

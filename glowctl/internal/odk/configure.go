@@ -127,12 +127,17 @@ func ConfigureProduction(ctx context.Context, r compose.Runner, c *Client, admin
 		return 0, fmt.Errorf("ODK user-set-password %s: %w", apiEmail, err)
 	}
 
-	has, err := c.HasAssignment(ctx, tok, pid, ViewerRole, actor)
+	// Role ids are ODK's own: look the viewer up by name.
+	viewer, err := c.RoleID(ctx, tok, "viewer")
+	if err != nil {
+		return 0, err
+	}
+	has, err := c.HasAssignment(ctx, tok, pid, viewer, actor)
 	if err != nil {
 		return 0, err
 	}
 	if !has {
-		if err := c.Assign(ctx, tok, pid, ViewerRole, actor); err != nil {
+		if err := c.Assign(ctx, tok, pid, viewer, actor); err != nil {
 			return 0, err
 		}
 	}

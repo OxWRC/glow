@@ -48,6 +48,7 @@ type fakeODK struct {
 	projects    string
 	users       string
 	assigns     string
+	roles       string // GET /v1/roles; "" = odkRoles
 	assignCode  int
 	loginCode   int
 	createdProj bool
@@ -80,6 +81,11 @@ func (f *fakeODK) server() *httptest.Server {
 			fmt.Fprint(w, f.users)
 		case r.Method == "POST" && r.URL.Path == "/v1/users":
 			fmt.Fprint(w, `{"id":42}`)
+		case r.Method == "GET" && r.URL.Path == "/v1/roles":
+			if f.roles == "" {
+				f.roles = odkRoles
+			}
+			fmt.Fprint(w, f.roles)
 		case r.Method == "GET" && r.URL.Path == "/v1/projects/1/assignments":
 			fmt.Fprint(w, f.assigns)
 		case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/v1/projects/1/assignments/"):
@@ -108,6 +114,8 @@ const (
 	noProj   = `[]`
 	oneProj  = `[{"id":1,"name":"GLOW Data Collection"}]`
 	apiUsers = `[{"id":42,"email":"api@x"}]`
+	// Role ids as a real ODK Central numbers them: viewer is not 2.
+	odkRoles = `[{"id":1,"system":"admin"},{"id":2,"system":"app-user"},{"id":3,"system":"manager"},{"id":4,"system":"formfill"},{"id":5,"system":"viewer"}]`
 )
 
 func run(t *testing.T, f *fakeODK, r *fakeRunner) (int, error) {
@@ -135,7 +143,7 @@ func TestFreshInstall(t *testing.T) {
 	if !f.hosts["odk.example.org"] || len(f.hosts) != 1 {
 		t.Fatalf("hosts %v", f.hosts)
 	}
-	if !f.createdProj || f.count("POST /v1/users") != 0 || f.count("POST /v1/projects/1/assignments/2/42") != 1 {
+	if !f.createdProj || f.count("POST /v1/users") != 0 || f.count("POST /v1/projects/1/assignments/5/42") != 1 {
 		t.Fatalf("reqs %v", f.reqs)
 	}
 	if f.count("DELETE /v1/sessions/TOK") != 1 {
@@ -156,7 +164,7 @@ func TestFreshInstall(t *testing.T) {
 }
 
 func TestRerunIdempotent(t *testing.T) {
-	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[{"actorId":42,"roleId":2}]`}
+	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[{"actorId":42,"roleId":5}]`}
 	r := &fakeRunner{fail: func(a []string) (string, error) {
 		if a[7] == "user-create" {
 			return "", errors.New("exit 1: User already exists")
@@ -166,7 +174,7 @@ func TestRerunIdempotent(t *testing.T) {
 	if _, err := run(t, f, r); err != nil {
 		t.Fatal(err)
 	}
-	if f.createdProj || f.count("POST /v1/users") != 0 || f.count("POST /v1/projects/1/assignments/2/42") != 0 {
+	if f.createdProj || f.count("POST /v1/users") != 0 || f.count("POST /v1/projects/1/assignments/5/42") != 0 {
 		t.Fatalf("not idempotent: %v", f.reqs)
 	}
 	got := strings.Join(r.cliCmds(), "|")
@@ -278,7 +286,7 @@ func TestPromoteFailureSurfaced(t *testing.T) {
 }
 
 func TestPromoteAlreadyTolerated(t *testing.T) {
-	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[{"actorId":42,"roleId":2}]`}
+	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[{"actorId":42,"roleId":5}]`}
 	r := &fakeRunner{fail: func(a []string) (string, error) {
 		if a[7] == "user-promote" {
 			return "", errors.New("exit 1: A resource already exists")
@@ -332,6 +340,13 @@ func TestWaitReadyReportsProgress(t *testing.T) {
 func TestAPIUserMissingAfterCreate(t *testing.T) {
 	f := &fakeODK{projects: oneProj, users: `[]`, assigns: `[]`}
 	if _, err := run(t, f, &fakeRunner{}); err == nil || !strings.Contains(err.Error(), "not found after user-create") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestViewerRoleMissing(t *testing.T) {
+	f := &fakeODK{projects: oneProj, users: apiUsers, assigns: `[]`, roles: `[{"id":1,"system":"admin"}]`}
+	if _, err := run(t, f, &fakeRunner{}); err == nil || !strings.Contains(err.Error(), `"viewer"`) {
 		t.Fatalf("err = %v", err)
 	}
 }

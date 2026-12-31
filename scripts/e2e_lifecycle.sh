@@ -38,6 +38,13 @@ die() { echo "[e2e] FAIL [$CURRENT]: $*" >&2; exit 1; }
 docker image inspect busybox:1.36 >/dev/null 2>&1 || docker pull -q busybox:1.36 >/dev/null ||
   die "cannot get busybox:1.36"
 
+# Who holds 80/443 (a GitHub runner has failed to bind 443 on the proxy's
+# first start, cause unknown): printed on a busy port and on any failure.
+port_owners() { $SUDO ss -ltnp '( sport = :80 or sport = :443 )' 2>&1 || ss -ltn '( sport = :80 or sport = :443 )'; }
+if [ -n "$(ss -ltnH '( sport = :80 or sport = :443 )')" ]; then
+  port_owners >&2
+  die "host port 80 or 443 is already in use (listeners above)"
+fi
 PROJECT=glow-e2e
 if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ]; then
   die "a compose project named $PROJECT already exists on this host; refusing to touch it"
@@ -63,6 +70,8 @@ cleanup() {
   set +e
   if [ "$status" -ne 0 ]; then
     echo "[e2e] FAILED in step: $CURRENT (exit $status) -- container logs follow" >&2
+    echo "----- listeners on 80/443 -----" >&2
+    port_owners >&2
     for c in $(docker ps -aq --filter label=com.docker.compose.project=$PROJECT); do
       echo "----- $(docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Status}}' "$c") -----" >&2
       docker logs --tail 60 "$c" 2>&1 | sed 's/^/    /' >&2
