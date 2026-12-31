@@ -439,6 +439,13 @@ export const en = {
   },
   explore: {
     title: "Explore Data",
+    signInTitle: "Sign in to explore data",
+    signInBody:
+      "Data is shown only to signed-in staff, for the schools they work with.",
+    signInLink: "Go to sign in",
+    noSchoolTitle: "No school assigned yet",
+    noSchoolBody:
+      "Your account isn't linked to a school, so there is no data to show. Ask an administrator to add you to your school.",
     subtitle:
       "Query wellbeing data with blanket suppression for privacy protection",
     queryParameters: "Query Parameters",

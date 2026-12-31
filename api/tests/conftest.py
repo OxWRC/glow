@@ -218,6 +218,16 @@ def _make_counts_store(df: pd.DataFrame) -> CountsStore:
     return store
 
 
+def school_headers(client, school_id: int) -> dict:
+    """Bearer headers for a demo-login user of school_id: /query only answers
+    signed-in, school-scoped requests."""
+    response = client.post(
+        "/demo/login", json={"role": "school", "school_id": school_id}
+    )
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
 # ---------------------------------------------------------------------------
 # Test client with overridden dependencies
 # ---------------------------------------------------------------------------

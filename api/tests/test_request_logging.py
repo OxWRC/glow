@@ -13,6 +13,7 @@ from glow_api.database import get_db
 from glow_api.main import app
 from glow_api.metadata_models import AuditEvent
 from glow_api.vintages import get_current_vintage_frame
+from tests.conftest import school_headers
 
 
 @pytest.fixture()
@@ -71,16 +72,16 @@ class TestAuditTimeline:
         assert entry["timeline"][1]["computed"] is True
         assert entry["timeline"][1]["etag_matched"] is False
 
-    def test_dataset_scoped_query_is_audit_tier_and_anonymous(self, client):
+    def test_anonymous_query_is_refused_and_audited(self, client):
         with capture_logs() as logs:
             resp = client.get("/query/", params={"v": ["bw_wbeing_1"]})
 
-        assert resp.status_code == 200
+        assert resp.status_code == 401
         entry = _events(logs, "request_completed")[0]
         assert entry["audit"] is True
         stages = [t["stage"] for t in entry["timeline"]]
-        assert stages == ["auth_assessed", "query_executed"]
-        assert entry["timeline"][0]["outcome"] == "anonymous"
+        assert stages == ["auth_assessed"]
+        assert entry["timeline"][0]["outcome"] == "no_credentials"
 
     def test_health_is_not_audit_tier(self, client):
         with capture_logs() as logs:
@@ -94,15 +95,21 @@ class TestAuditTimeline:
 
 class TestUnhandledExceptionLogging:
     def test_unhandled_exception_returns_500_with_filtered_trace(
-        self, client_no_raise, monkeypatch
+        self, client_no_raise, sample_schools, monkeypatch
     ):
         def boom(*args, **kwargs):
             raise RuntimeError("boom")
 
         monkeypatch.setattr("glow_api.routers.query.execute_query", boom)
+        school_id = sample_schools["Focus School Academy"].id
+        headers = school_headers(client_no_raise, school_id)
 
         with capture_logs() as logs:
-            resp = client_no_raise.get("/query/", params={"v": ["bw_wbeing_1"]})
+            resp = client_no_raise.get(
+                "/query/",
+                params={"school_id": school_id, "v": ["bw_wbeing_1"]},
+                headers=headers,
+            )
 
         assert resp.status_code == 500
         failed = _events(logs, "request_failed")
@@ -118,8 +125,14 @@ class TestUnhandledExceptionLogging:
 
 
 class TestAuditEventRow:
-    def test_audit_route_records_one_row(self, client, db_session):
-        resp = client.get("/query/", params={"v": ["bw_wbeing_1"]})
+    def test_audit_route_records_one_row(self, client, db_session, sample_schools):
+        school_id = sample_schools["Focus School Academy"].id
+        headers = school_headers(client, school_id)
+        resp = client.get(
+            "/query/",
+            params={"school_id": school_id, "v": ["bw_wbeing_1"]},
+            headers=headers,
+        )
         assert resp.status_code == 200
 
         [event] = db_session.query(AuditEvent).all()

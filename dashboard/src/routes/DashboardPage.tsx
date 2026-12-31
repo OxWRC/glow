@@ -60,6 +60,9 @@ export function DashboardPage() {
   // No vintage cut yet: nothing is queryable, so the page shows a waiting
   // notice with live counts instead of the query builder.
   const [awaitingData, setAwaitingData] = useState(false);
+  // /query answers only signed-in users about a school they hold (401/403
+  // otherwise, demo included), so say why instead of offering a dead query.
+  const [blocked, setBlocked] = useState<"signIn" | "noSchool" | null>(null);
   const [awaitingCounts, setAwaitingCounts] = useState<PeriodCounts | null>(
     null,
   );
@@ -93,37 +96,37 @@ export function DashboardPage() {
   // when the token or the auth store's schools change later.
   useEffect(() => {
     async function bootstrap() {
-      // Get user identity (works for both anonymous and authenticated)
       const identity = await me(token ?? undefined);
       setMeResponse(identity);
+      if (identity.kind !== "authenticated") {
+        setBlocked("signIn");
+        return;
+      }
 
       // Svelte read `selectedSchoolId` back straight after assigning it; React
       // state isn't visible until the next render, so carry it in a local.
       let schoolId: number | null = null;
 
-      // Extract schools from authenticated response
-      if (identity.kind === "authenticated") {
-        setSchools(identity.schools);
+      setSchools(identity.schools);
 
-        // Pre-select user's first school if available
-        if (currentSchools.length > 0) {
-          schoolId = currentSchools[0].id;
-        } else if (identity.schools.length > 0) {
-          schoolId = identity.schools[0].id;
-        }
-        setSelectedSchoolId(schoolId);
+      // Pre-select user's first school if available
+      if (currentSchools.length > 0) {
+        schoolId = currentSchools[0].id;
+      } else if (identity.schools.length > 0) {
+        schoolId = identity.schools[0].id;
       }
+      setSelectedSchoolId(schoolId);
 
       // Checked before /dimensions, which (like /query) 503s until the
       // first vintage. Admins see dataset-wide counts - they decide when to
       // cut for everyone; school users see their own school's.
       const vintage = await getVintageStatus();
       if (!vintage.available) {
-        const isAdmin = identity.kind === "authenticated" && identity.is_admin;
+        const isAdmin = identity.is_admin;
         const countsSchoolId = isAdmin ? null : schoolId;
         setAwaitingData(true);
         setAwaitingCountsSchool(
-          identity.kind === "authenticated" && countsSchoolId !== null
+          countsSchoolId !== null
             ? (identity.schools.find((s) => s.id === countsSchoolId)?.name ??
                 null)
             : null,
@@ -137,8 +140,11 @@ export function DashboardPage() {
         return;
       }
 
-      // Fetch dimensions - works for both anonymous and authenticated.
-      // If authenticated with a selected school, get school-specific dimensions
+      if (schoolId === null) {
+        setBlocked("noSchool");
+        return;
+      }
+
       let newDimensions: DimensionsResponse;
       try {
         newDimensions = await getDimensions({
@@ -180,7 +186,13 @@ export function DashboardPage() {
   // which both matches Svelte's "read the live value" behaviour and keeps this
   // effect from re-running itself forever.
   useEffect(() => {
-    if (loading || awaitingData || meResponse?.kind !== "authenticated") return;
+    if (
+      loading ||
+      awaitingData ||
+      blocked ||
+      meResponse?.kind !== "authenticated"
+    )
+      return;
 
     // Refetch dimensions for the new school scope
     getDimensions({
@@ -215,7 +227,15 @@ export function DashboardPage() {
           e instanceof Error ? e.message : i18n.t("dashboard.loadErrorHelp"),
         );
       });
-  }, [loading, awaitingData, meResponse, selectedSchoolId, token, i18n]);
+  }, [
+    loading,
+    awaitingData,
+    blocked,
+    meResponse,
+    selectedSchoolId,
+    token,
+    i18n,
+  ]);
 
   function toggleVariable(key: string) {
     setSelectedVariables((prev) =>
@@ -354,6 +374,34 @@ export function DashboardPage() {
         <div className={CARD}>
           <p className="text-red-700">{error}</p>
         </div>
+      ) : blocked ? (
+        <section aria-labelledby="blocked-heading" className={CARD}>
+          <h2
+            id="blocked-heading"
+            className="text-xl font-semibold text-gray-900"
+          >
+            {i18n.t(
+              blocked === "signIn"
+                ? "explore.signInTitle"
+                : "explore.noSchoolTitle",
+            )}
+          </h2>
+          <p className="text-gray-700 mt-2">
+            {i18n.t(
+              blocked === "signIn"
+                ? "explore.signInBody"
+                : "explore.noSchoolBody",
+            )}
+          </p>
+          {blocked === "signIn" && (
+            <a
+              href={`/${locale}/login`}
+              className="btn-primary btn-sm mt-4 inline-block"
+            >
+              {i18n.t("explore.signInLink")}
+            </a>
+          )}
+        </section>
       ) : awaitingData ? (
         <AwaitingDataNotice
           locale={locale}

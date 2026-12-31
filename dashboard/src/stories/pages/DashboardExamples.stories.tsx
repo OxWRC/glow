@@ -39,13 +39,7 @@ type Story = StoryObj<typeof meta>;
 const mockUser = getExample("me.authenticated")?.response as MeResponse;
 const mockAdminUser = getExample("me.authenticated.admin")
   ?.response as MeResponse;
-// The old stories' "no schools" user primed authStore with the
-// `admin.me.no-schools` user while separately configuring "GET /me" to
-// return `me.anonymous` (its own comment: "User with no schools appears as
-// anonymous"). There's no MeAuthenticated example for a schools-less user,
-// and the real /me contract already treats that case as anonymous, so we
-// prime auth with that same anonymous identity rather than inventing a
-// synthetic authenticated-with-no-schools one.
+// Not signed in: GET /me answers anonymous.
 const anonymousIdentity = getExample("me.anonymous")?.response as MeResponse;
 
 /**
@@ -284,35 +278,50 @@ export const SuppressedFocusSchool: Story = {
   },
 };
 
-// No schools available
-export const NoSchools: Story = {
+// Not signed in: no query builder, a way to sign in instead (demo too)
+export const Anonymous: Story = {
   parameters: {
-    msw: withApiResponses({
-      "GET /admin/me": "admin.me.no-schools",
-      "GET /me": "me.anonymous", // User with no schools appears as anonymous
-      "GET /dimensions": "dimensions.dataset",
-    }),
+    msw: withApiResponses({ "GET /me": "me.anonymous" }),
   },
   decorators: [withAuth(anonymousIdentity)],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await waitFor(
-      async () => {
-        const heading = canvas.getByRole("heading", { level: 1 });
-        await expect(heading).toBeInTheDocument();
-      },
-      { timeout: 3000 },
-    );
+    await expect(
+      await canvas.findByRole("heading", { name: "Sign in to explore data" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: "Go to sign in" }),
+    ).toHaveAttribute("href", "/en/login");
+    await expect(
+      canvas.queryByRole("button", { name: /Run Query/i }),
+    ).not.toBeInTheDocument();
+  },
+};
 
-    await waitFor(
-      async () => {
-        const queryButton = canvas.getByRole("button", { name: /Run Query/i });
-        await expect(queryButton).toBeInTheDocument();
-        await expect(queryButton).not.toBeDisabled();
-      },
-      { timeout: 3000 },
-    );
+// Signed in, but linked to no school: nothing /query would answer
+export const SignedInWithoutSchools: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("*/me", () => HttpResponse.json({ ...mockUser, schools: [] })),
+        ...withApiResponses({}).handlers,
+      ],
+    },
+  },
+  decorators: [withAuth({ ...mockUser, schools: [] } as MeResponse)],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      await canvas.findByRole("heading", { name: "No school assigned yet" }),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("link", { name: "Go to sign in" }),
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("button", { name: /Run Query/i }),
+    ).not.toBeInTheDocument();
   },
 };
 
