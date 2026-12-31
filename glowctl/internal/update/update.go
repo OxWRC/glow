@@ -265,7 +265,7 @@ func Run(ctx context.Context, o Options) (err error) {
 		sync = func(ctx context.Context, dir string) error { return syncForms(ctx, cfg, sec, dir, o.Out, step) }
 	}
 	if err := sync(ctx, newDir); err != nil {
-		step("WARNING: publishing the new release's ODK forms or student survey links failed: %v\n"+
+		step("WARNING: reconciling the API's ODK role or publishing the new release's ODK forms or student survey links failed: %v\n"+
 			"[glowctl] the update itself succeeded; rerun `glowctl install --admin-email <an existing GLOW admin>` from %s to publish them", err, newDir)
 	}
 	step("new release dir: %s; %s now points to it (run glowctl from there from now on)", newDir, curPath)
@@ -273,16 +273,20 @@ func Run(ctx context.Context, o Options) (err error) {
 	return nil
 }
 
-// syncForms publishes releaseDir's odk-forms and student links like install does.
+// syncForms reconciles the API user's ODK role and publishes releaseDir's
+// odk-forms and student links like install does.
 func syncForms(ctx context.Context, cfg *config.Config, sec state.Secrets, releaseDir string, out io.Writer, step func(string, ...any)) error {
 	kv, err := state.RuntimeEnv(cfg, sec, releaseDir)
 	if err != nil {
 		return err
 	}
-	admin := ""
+	admin, apiEmail := "", ""
 	for _, p := range kv {
-		if p[0] == "ODK_SYSADMIN_EMAIL" {
+		switch p[0] {
+		case "ODK_SYSADMIN_EMAIL":
 			admin = p[1]
+		case "GLOW_ODK_API_EMAIL":
+			apiEmail = p[1]
 		}
 	}
 	c := odk.NewClient(cfg)
@@ -291,6 +295,17 @@ func syncForms(ctx context.Context, cfg *config.Config, sec state.Secrets, relea
 		return err
 	}
 	defer c.Logout(context.WithoutCancel(ctx), tok) //nolint:errcheck // best effort
+	step("ensuring the API's ODK role")
+	actor, err := c.UserByEmail(ctx, tok, apiEmail)
+	if err != nil {
+		return err
+	}
+	if actor == 0 {
+		return fmt.Errorf("ODK user %s not found", apiEmail)
+	}
+	if err := odk.EnsureViewer(ctx, c, tok, odk.RequiredProjectID, actor); err != nil {
+		return err
+	}
 	uploaded, err := odk.SyncForms(ctx, c, tok, odk.RequiredProjectID, filepath.Join(releaseDir, "odk-forms"),
 		filepath.Join(cfg.StateDir, "odk-forms-state.json"), out)
 	if err != nil {

@@ -203,24 +203,40 @@ func (c *Client) UserByEmail(ctx context.Context, token, email string) (int, err
 	return 0, nil
 }
 
-// ViewerRole is ODK's Project Viewer role id.
-const ViewerRole = 2
+// RoleID returns the id of the role ODK knows by system name (e.g. "viewer"):
+// ids are not fixed by name, so never hardcode them.
+func (c *Client) RoleID(ctx context.Context, token, system string) (int, error) {
+	var rs []struct {
+		ID     int    `json:"id"`
+		System string `json:"system"`
+	}
+	if err := c.getJSON(ctx, "/v1/roles", token, &rs); err != nil {
+		return 0, err
+	}
+	for _, r := range rs {
+		if r.System == system {
+			return r.ID, nil
+		}
+	}
+	return 0, fmt.Errorf("ODK has no %q role", system)
+}
 
-// HasAssignment reports whether actor holds roleID on the project.
-func (c *Client) HasAssignment(ctx context.Context, token string, project, roleID, actor int) (bool, error) {
+// RolesOf returns the role ids actor holds on the project.
+func (c *Client) RolesOf(ctx context.Context, token string, project, actor int) ([]int, error) {
 	var as []struct {
 		ActorID int `json:"actorId"`
 		RoleID  int `json:"roleId"`
 	}
 	if err := c.getJSON(ctx, fmt.Sprintf("/v1/projects/%d/assignments", project), token, &as); err != nil {
-		return false, err
+		return nil, err
 	}
+	var ids []int
 	for _, a := range as {
-		if a.ActorID == actor && a.RoleID == roleID {
-			return true, nil
+		if a.ActorID == actor {
+			ids = append(ids, a.RoleID)
 		}
 	}
-	return false, nil
+	return ids, nil
 }
 
 // Assign grants roleID to actor on the project. 409 (already assigned) is success.
@@ -232,6 +248,19 @@ func (c *Client) Assign(ctx context.Context, token string, project, roleID, acto
 	}
 	if code/100 != 2 && code != http.StatusConflict {
 		return statusErr("POST", path, code)
+	}
+	return nil
+}
+
+// Unassign revokes roleID from actor on the project.
+func (c *Client) Unassign(ctx context.Context, token string, project, roleID, actor int) error {
+	path := fmt.Sprintf("/v1/projects/%d/assignments/%d/%d", project, roleID, actor)
+	code, _, err := c.do(ctx, "DELETE", path, token, nil)
+	if err != nil {
+		return err
+	}
+	if code/100 != 2 {
+		return statusErr("DELETE", path, code)
 	}
 	return nil
 }

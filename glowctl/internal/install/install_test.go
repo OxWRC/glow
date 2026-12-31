@@ -122,15 +122,17 @@ func (f *fakeODK) handler(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&b)
 		f.users = append(f.users, b.Email)
 		fmt.Fprintf(w, `{"id":%d}`, 10+len(f.users)-1)
+	case r.Method == "GET" && p == "/v1/roles":
+		fmt.Fprint(w, `[{"id":2,"system":"app-user"},{"id":5,"system":"viewer"}]`)
 	case r.Method == "GET" && p == "/v1/projects/1/assignments":
 		var as []map[string]any
 		for a := range f.assigned {
-			as = append(as, map[string]any{"actorId": a, "roleId": 2})
+			as = append(as, map[string]any{"actorId": a, "roleId": 5})
 		}
 		json.NewEncoder(w).Encode(as)
-	case r.Method == "POST" && strings.HasPrefix(p, "/v1/projects/1/assignments/2/"):
+	case r.Method == "POST" && strings.HasPrefix(p, "/v1/projects/1/assignments/5/"):
 		var a int
-		fmt.Sscanf(strings.TrimPrefix(p, "/v1/projects/1/assignments/2/"), "%d", &a)
+		fmt.Sscanf(strings.TrimPrefix(p, "/v1/projects/1/assignments/5/"), "%d", &a)
 		f.assigned[a] = true
 	case r.Method == "POST" && p == "/v1/projects/1/forms":
 		b, _ := io.ReadAll(r.Body)

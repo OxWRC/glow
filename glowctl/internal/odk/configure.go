@@ -3,6 +3,7 @@ package odk
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/oxwrc/glow/glowctl/internal/compose"
@@ -127,16 +128,34 @@ func ConfigureProduction(ctx context.Context, r compose.Runner, c *Client, admin
 		return 0, fmt.Errorf("ODK user-set-password %s: %w", apiEmail, err)
 	}
 
-	has, err := c.HasAssignment(ctx, tok, pid, ViewerRole, actor)
+	return pid, EnsureViewer(ctx, c, tok, pid, actor)
+}
+
+// EnsureViewer leaves actor with exactly the Project Viewer role on the
+// project. Releases up to v0.3.2 granted ODK role id 2 (app-user, which
+// cannot list forms) in its place: that grant is revoked here.
+func EnsureViewer(ctx context.Context, c *Client, tok string, project, actor int) error {
+	viewer, err := c.RoleID(ctx, tok, "viewer")
 	if err != nil {
-		return 0, err
+		return err
 	}
-	if !has {
-		if err := c.Assign(ctx, tok, pid, ViewerRole, actor); err != nil {
-			return 0, err
+	held, err := c.RolesOf(ctx, tok, project, actor)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(held, viewer) {
+		if err := c.Assign(ctx, tok, project, viewer, actor); err != nil {
+			return err
 		}
 	}
-	return pid, nil
+	for _, r := range held {
+		if r != viewer {
+			if err := c.Unassign(ctx, tok, project, r, actor); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ConfigureDemo verifies the seeded project is id 1 and resets Enketo ids.
