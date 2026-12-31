@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -278,7 +279,7 @@ describe("SurveysPage", () => {
       [
         ...((screen.getByLabelText("School ID") as HTMLInputElement).list
           ?.options ?? []),
-      ].map((o) => [o.value, o.label]);
+      ].map((o) => o.value);
 
     it("signed out: no request, no suggestions", async () => {
       server.use(schools());
@@ -288,16 +289,22 @@ describe("SurveysPage", () => {
       expect(urls).toEqual([]);
     });
 
-    it("signed in: suggests your schools' IDs with names", async () => {
+    it("signed in: suggests your schools by ID and name; picking fills the ID", async () => {
       auth.token = "t";
       server.use(schools());
       setup();
       await waitFor(() =>
         expect(options()).toEqual([
-          ["K7MP", "Focus School Academy"],
-          ["Q2RO", "Neighbouring School"],
+          "K7MP — Focus School Academy",
+          "Q2RO — Neighbouring School",
         ]),
       );
+      const input = screen.getByLabelText("School ID") as HTMLInputElement;
+      // What a browser does when a suggestion is chosen.
+      fireEvent.change(input, {
+        target: { value: "Q2RO — Neighbouring School" },
+      });
+      expect(input.value).toBe("Q2RO");
     });
 
     it("a rejected token leaves the public form working", async () => {

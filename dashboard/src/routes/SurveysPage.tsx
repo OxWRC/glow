@@ -95,6 +95,11 @@ function Surveys({ hash }: { hash: string }) {
       stale = true;
     };
   }, [token]);
+  // Browsers filter a datalist on its values, so each value carries the name
+  // too (type either); choosing one puts just the ID in the field.
+  const suggestion = (x: { id: string; name: string }) => `${x.id} — ${x.name}`;
+  const pickSchool = (v: string) =>
+    mySchools.find((x) => suggestion(x) === v)?.id ?? v;
 
   const s = attempt ? normaliseId(attempt.school) : "";
   const u = attempt ? normaliseId(attempt.uid) : "";
@@ -225,7 +230,7 @@ function Surveys({ hash }: { hash: string }) {
               <IdInput
                 id={`surveys-${id}`}
                 value={value}
-                onChange={(e) => set(e.target.value)}
+                onChange={(e) => set(pickSchool(e.target.value))}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `surveys-${id}-error` : undefined}
                 list={
@@ -251,7 +256,7 @@ function Surveys({ hash }: { hash: string }) {
               aria-label={t("surveys.yourSchools")}
             >
               {mySchools.map((x) => (
-                <option key={x.id} value={x.id} label={x.name} />
+                <option key={x.id} value={suggestion(x)} />
               ))}
             </datalist>
           )}

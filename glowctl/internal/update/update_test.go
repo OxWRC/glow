@@ -232,6 +232,9 @@ func newEnv(t *testing.T, demo bool) *env {
 			}
 			return 502, nil
 		},
+		Install: func(_ context.Context, dir string) error {
+			return e.f.record("install " + filepath.Base(dir))
+		},
 		SyncForms: func(_ context.Context, dir string) error {
 			if err := e.f.record("forms " + filepath.Base(dir)); err != nil {
 				return err
@@ -437,20 +440,31 @@ func TestSuppressionUnknownRunningRefusedInProduction(t *testing.T) {
 	}
 }
 
-func TestSuppressionChangeAllowedInDemo(t *testing.T) {
+func TestDemoUpdateRunsInstallFromNewRelease(t *testing.T) {
 	e := newEnv(t, true)
-	e.f.hashes["reg/glow-api@sha256:a2"] = "h2"
 	if err := Run(context.Background(), e.o); err != nil {
 		t.Fatalf("Run: %v\n%s", err, e.out.String())
 	}
-	if !strings.Contains(e.out.String(), "suppression rules differ") {
-		t.Fatalf("no note:\n%s", e.out.String())
+	if !e.has("install glow-v1.1.0") {
+		t.Fatalf("demo update did not install the new release: %v", e.calls())
 	}
-	if e.has("backup") {
-		t.Fatalf("demo took a backup: %v", e.calls())
+	for _, c := range []string{"backup", "up -d", "pull"} {
+		if e.has(c) {
+			t.Fatalf("demo update ran %q itself instead of leaving it to install: %v", c, e.calls())
+		}
 	}
-	if !e.has("glow-v1.1.0 runtime.env: up -d") {
-		t.Fatal("no up")
+	if _, err := os.Stat(filepath.Join(e.parent, "glow-v1.1.0", "glow.env")); err != nil {
+		t.Fatalf("new release dir not kept for install: %v", err)
+	}
+}
+
+func TestProductionUpdateNeverRunsInstall(t *testing.T) {
+	e := newEnv(t, false)
+	if err := Run(context.Background(), e.o); err != nil {
+		t.Fatalf("Run: %v\n%s", err, e.out.String())
+	}
+	if e.has("install ") {
+		t.Fatalf("production update ran install: %v", e.calls())
 	}
 }
 
@@ -634,7 +648,7 @@ func TestUnpackStripsTopDir(t *testing.T) {
 }
 
 func TestFormsSyncedAfterHealthyUpdate(t *testing.T) {
-	e := newEnv(t, true)
+	e := newEnv(t, false)
 	if err := Run(context.Background(), e.o); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
