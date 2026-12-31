@@ -176,16 +176,6 @@ ODK_PW=$($SUDO sed -n "s/^ODK_ADMIN_PASSWORD=//p" "$STATE/secrets.env" | tr -d "
 ODK_TOKEN=$(jq -n --arg e "$ODK_EMAIL" --arg p "$ODK_PW" '{email: $e, password: $p}' |
   via_proxy "odk.$DOMAIN" /v1/sessions -H 'Content-Type: application/json' --data-binary @- | jq -r .token)
 [ -n "$ODK_TOKEN" ] && [ "$ODK_TOKEN" != null ] || die "ODK login failed"
-# shortcut: releases up to v0.3.2 gave the API's ODK user the wrong role (id 2,
-# app-user), so it could not read forms: grant viewer as later releases do.
-# Delete once the last release is newer.
-if older_or_same "$LAST" v0.3.2; then
-  viewer=$(via_proxy "odk.$DOMAIN" /v1/roles -H "Authorization: Bearer $ODK_TOKEN" | jq -r '.[] | select(.system == "viewer") | .id')
-  actor=$(via_proxy "odk.$DOMAIN" /v1/users -H "Authorization: Bearer $ODK_TOKEN" | jq -r '.[] | select(.email == "glow-api@'"$DOMAIN"'") | .id')
-  [ -n "$viewer" ] && [ -n "$actor" ] || die "cannot find the viewer role or the API's ODK user"
-  via_proxy "odk.$DOMAIN" "/v1/projects/1/assignments/$viewer/$actor" -X POST -o /dev/null -H "Authorization: Bearer $ODK_TOKEN" ||
-    die "cannot grant the API's ODK user the viewer role"
-fi
 # The fixture targets the forms (and versions) the release publishes: a form
 # version bump makes this step fail; regenerate the fixture then.
 n=0
