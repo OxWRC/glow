@@ -56,9 +56,11 @@ type Options struct {
 	Get     func(ctx context.Context, cfg *config.Config, host, path string) (int, error)
 	// SyncForms publishes the new release's ODK forms; nil = the real sync.
 	SyncForms func(ctx context.Context, releaseDir string) error
-	Out       io.Writer
-	Interval  time.Duration // health poll interval; 0 = 5s
-	Attempts  int           // health polls; 0 = 60
+	// Install runs install from a release dir (demo updates); nil = install.Run.
+	Install  func(ctx context.Context, releaseDir string) error
+	Out      io.Writer
+	Interval time.Duration // health poll interval; 0 = 5s
+	Attempts int           // health polls; 0 = 60
 }
 
 // dbOf maps DB-backed services to the database a rollback restores.
@@ -118,6 +120,21 @@ func Run(ctx context.Context, o Options) (err error) {
 		if err := bundle.Load(ctx, docker, bundleDir(o.Bundle), newDir, o.Out); err != nil {
 			return err
 		}
+	}
+	if cfg.Demo {
+		// The demo's ODK data is baked into its image, so recreating it resets
+		// ODK; install redoes what that undoes (passwords, links, demo data).
+		// No rollback: a failed demo update is fixed by rerunning install.
+		step("demo mode: installing %s from %s", v, newDir)
+		swapped = true // keep newDir: install runs, and reruns, from it
+		release()      // install takes the lock itself
+		inst := o.Install
+		if inst == nil {
+			inst = func(ctx context.Context, dir string) error {
+				return install.Run(ctx, install.Options{ReleaseDir: dir, Stdin: o.Stdin, IsTTY: o.IsTTY, Out: o.Out})
+			}
+		}
+		return inst(ctx, newDir)
 	}
 
 	rtEnv, nextEnv := filepath.Join(st, "runtime.env"), filepath.Join(st, "runtime.env.next")
