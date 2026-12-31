@@ -348,6 +348,8 @@ Everything is UTC internally: storage, logs, schedulers and API payloads. The ho
 
 ## Privacy
 
+Data is for signed-in staff only. `GET /query` answers only a signed-in user, about a school they are assigned to: without a token it returns 401, and without a `school_id` (there are no dataset-wide queries) it returns 403. The demo behaves the same; its mocked login stands in for OIDC. Anonymous visitors to the dashboard are asked to sign in. Before the first data is published, and for listing variables, `/query/counts`, `/query/vintage` and dataset-level `/dimensions` stay public: they give tallies and names, not answers. The pseudonymous `/export` needs an API key.
+
 No telemetry leaves the deployment. GLOW sends none, and ODK Central's defaults are disabled: Sentry error reporting and CSP reports are off, and ODK's analytics and mailing-list reporting are off.
 
 One exception remains in the browser: ODK Central's admin interface embeds a news iframe loaded from `https://getodk.github.io/central/`. An admin's browser loads it when using `odk.<domain>`; the server sends nothing there.

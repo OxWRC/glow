@@ -804,8 +804,8 @@ export interface QueryParams {
  * Execute a new period-oriented multi-variable query.
  *
  * This endpoint supports:
- * - Dataset-scoped queries (no school_id, anonymous access OK)
- * - School-scoped queries (with school_id, requires authorization)
+ * - School-scoped queries only: sign in (401 otherwise) and give a school_id
+ *   you hold (403 otherwise), demo mode included
  * - Variable selection via 'v' params or 'variable_prefix' params
  * - Dimension selection via 'd' params
  * - Period-organized results with independent suppression per period

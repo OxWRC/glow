@@ -40,7 +40,7 @@ def query_get(
         default=[], description="Variable prefixes (repeatable)"
     ),
     school_id: Optional[int] = Query(
-        None, description="Optional school ID for school-scoped query"
+        None, description="School ID to query (required; the caller must hold it)"
     ),
     if_none_match: Optional[str] = Header(None, alias="If-None-Match"),
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -50,8 +50,9 @@ def query_get(
     """Execute a new period-oriented multi-variable query.
 
     This endpoint supports:
-    - Dataset-scoped queries (no school_id, anonymous access OK)
-    - School-scoped queries (with school_id, requires authorization)
+    - School-scoped queries only: sign in (401 otherwise) and give a
+      school_id you hold (403 otherwise). There are no dataset-wide or
+      anonymous queries, in demo mode either.
     - Variable selection via repeated 'v' params or 'variable_prefix' params
     - Dimension selection via repeated 'd' params
     - Period-organized results with independent suppression per period
@@ -60,30 +61,32 @@ def query_get(
     Returns:
         NewQueryResponse with period-organized multi-variable results
     """
-    # If school_id is provided, check authorization
-    if school_id is not None:
-        _user, school = get_optional_school_user(credentials, db, school_id)
-
-        # Filter data to this school, joining on the raw ODK "school" value
-        # (odk_school_id), not the admin-facing display name. A school not
-        # yet linked to ODK data (odk_school_id is None) matches nothing.
-        df = dfwl.df
-        if "school" in df.columns and school.odk_school_id is not None:
-            df = df[df["school"] == school.odk_school_id]
-        else:
-            df = df.iloc[0:0]  # no data loaded yet, or school not linked to ODK data
-        school_name = school.odk_school_id
-    else:
-        if not settings.DEMO_MODE:
-            raise PermissionError(
-                "Anonymous queries are not permitted when not in demo mode."
-            )
+    if school_id is None:
+        # No dataset-wide queries, demo included: sign in and name a school.
+        signed_in = credentials is not None
         request_context.record_event(
-            "auth_assessed", outcome="anonymous", success=None, school_id=None
+            "auth_assessed",
+            outcome="no_school" if signed_in else "no_credentials",
+            success=False,
+            school_id=None,
         )
-        # Dataset-scoped query
-        df = dfwl.df
-        school_name = None
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN
+            if signed_in
+            else status.HTTP_401_UNAUTHORIZED,
+            detail="Queries need a school_id" if signed_in else "Sign in to query data",
+        )
+    _user, school = get_optional_school_user(credentials, db, school_id)
+
+    # Filter data to this school, joining on the raw ODK "school" value
+    # (odk_school_id), not the admin-facing display name. A school not
+    # yet linked to ODK data (odk_school_id is None) matches nothing.
+    df = dfwl.df
+    if "school" in df.columns and school.odk_school_id is not None:
+        df = df[df["school"] == school.odk_school_id]
+    else:
+        df = df.iloc[0:0]  # no data loaded yet, or school not linked to ODK data
+    school_name = school.odk_school_id
 
     # Normalize query parameters
     canonical = normalize_query(
@@ -178,9 +181,9 @@ def query_counts(
     Deliberately reads live data, not the pinned vintage: gives visibility
     into collection progress between vintage cuts. Floored at the same
     min_n as /query's own suppression, so it can't be used as a sharper
-    timing oracle than /query's live `n` already is. Scoping mirrors
-    /query: school-filtered when authenticated for a school, dataset-wide
-    for anonymous dataset-scoped callers.
+    timing oracle than /query's live `n` already is. School-filtered when
+    authenticated for a school; otherwise dataset-wide and public (tallies
+    only - unlike /query, which has no dataset-wide or anonymous answers).
     """
     df = counts.frame()
 

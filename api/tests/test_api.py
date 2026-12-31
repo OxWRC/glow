@@ -7,6 +7,7 @@ import pandas as pd
 from fastapi import status
 
 from glow_api import check_digit
+from tests.conftest import school_headers
 from glow_api.canonical_query import normalize_query
 from glow_api.database import create_user
 
@@ -254,30 +255,28 @@ def test_me_invalid_token(auth_client):
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_query_get_etag_support(auth_client):
+def test_query_get_etag_support(auth_client, sample_schools):
     """Test that GET /query returns ETag and supports If-None-Match."""
+    school_id = sample_schools["Focus School Academy"].id
+    headers = school_headers(auth_client, school_id)
+    url = f"/query?school_id={school_id}&v="
     # First request - should get ETag
-    response1 = auth_client.get("/query?v=bw_wbeing_1")
+    response1 = auth_client.get(url + "bw_wbeing_1", headers=headers)
     assert response1.status_code == status.HTTP_200_OK
     assert "ETag" in response1.headers
     etag = response1.headers["ETag"]
 
     # Second request with If-None-Match - should get 304
-    response2 = auth_client.get("/query?v=bw_wbeing_1", headers={"If-None-Match": etag})
+    response2 = auth_client.get(
+        url + "bw_wbeing_1", headers={**headers, "If-None-Match": etag}
+    )
     assert response2.status_code == status.HTTP_304_NOT_MODIFIED
 
     # Third request with different query - should get new ETag
-    response3 = auth_client.get("/query?v=bw_wbeing_2")
+    response3 = auth_client.get(url + "bw_wbeing_2", headers=headers)
     assert response3.status_code == status.HTTP_200_OK
     assert "ETag" in response3.headers
     assert response3.headers["ETag"] != etag  # Different query = different ETag
-
-
-# ---------------------------------------------------------------------------
-# Schools and Legacy Tests
-# ---------------------------------------------------------------------------
-# /dimensions Endpoint Tests
-# ---------------------------------------------------------------------------
 
 
 def test_dimensions_public_dataset_scope(auth_client):
@@ -515,73 +514,77 @@ def test_schools_include_neighbor_ids(client, db_session, sample_schools):
 # ---------------------------------------------------------------------------
 
 
-def test_query_get_repeated_v_params(client):
+def test_query_get_repeated_v_params(client, sample_schools):
     """GET /query should accept repeated 'v' params for variable selection."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query?v=bw_wbeing_1&v=bw_wbeing_2")
-    # For now, expect either 404 (not implemented) or 405 (wrong method)
-    # After implementation, check that variables are properly selected
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}&v=bw_wbeing_1&v=bw_wbeing_2",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
 
 
-def test_query_get_repeated_d_params(client):
+def test_query_get_repeated_d_params(client, sample_schools):
     """GET /query should accept repeated 'd' params for dimension selection."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query?v=bw_wbeing_1&d=d_sex&d=yearGroup")
-    # For now, expect either 404 (not implemented) or 405 (wrong method)
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}&v=bw_wbeing_1&d=d_sex&d=yearGroup",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
 
 
-def test_query_get_repeated_variable_prefix_params(client):
+def test_query_get_repeated_variable_prefix_params(client, sample_schools):
     """GET /query should accept repeated 'variable_prefix' params."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query?variable_prefix=bw_&variable_prefix=d_")
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}&variable_prefix=bw_&variable_prefix=d_",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
 
 
-def test_query_get_union_v_and_prefix(client):
+def test_query_get_union_v_and_prefix(client, sample_schools):
     """GET /query with both 'v' and 'variable_prefix' should union them."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query?v=bw_wbeing_1&variable_prefix=d_")
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}&v=bw_wbeing_1&variable_prefix=d_",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
 
 
-def test_query_get_omit_dimensions_means_no_dimensions(client):
+def test_query_get_omit_dimensions_means_no_dimensions(client, sample_schools):
     """GET /query without 'd' should mean no dimensions."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query?v=bw_wbeing_1")
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}&v=bw_wbeing_1",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
 
 
-def test_query_get_omit_variables_means_all_variables(client):
+def test_query_get_omit_variables_means_all_variables(client, sample_schools):
     """GET /query without 'v' or 'variable_prefix' should mean all variables."""
-    # This test will fail until we implement the new GET endpoint
-    response = client.get("/query")
-    assert response.status_code in [
-        status.HTTP_404_NOT_FOUND,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-        status.HTTP_200_OK,
-    ]
+    school_id = sample_schools["Focus School Academy"].id
+    response = client.get(
+        f"/query?school_id={school_id}",
+        headers=school_headers(client, school_id),
+    )
+    assert response.status_code == status.HTTP_200_OK
+
+
+def test_query_without_school_requires_sign_in(auth_client):
+    """No anonymous /query, demo mode included (the tests run in demo mode)."""
+    response = auth_client.get("/query?v=bw_wbeing_1")
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_query_without_school_is_refused_when_signed_in(auth_client, sample_schools):
+    """There are no dataset-wide queries: a school must be named."""
+    headers = school_headers(auth_client, sample_schools["Focus School Academy"].id)
+    response = auth_client.get("/query?v=bw_wbeing_1", headers=headers)
+    assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 def test_query_get_school_scope_requires_auth(auth_client, sample_schools):

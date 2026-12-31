@@ -27,6 +27,7 @@ from glow_api.export import get_suppression_rules
 from glow_api.main import app
 from glow_api.suppression import parse_rules
 from glow_api.vintages import cut_vintage
+from tests.conftest import school_headers
 from tests.mock_odk import MockODKClient
 
 # Six students, one period, one school - well clear of min_n=5 so the
@@ -36,7 +37,7 @@ from tests.mock_odk import MockODKClient
 _PERIOD_DF = pd.DataFrame(
     {
         "uid": [f"S{i:03d}" for i in range(1, 7)],
-        "school": ["Focus School Academy"] * 6,
+        "school": ["FOCUS SCHOOL ACADEMY"] * 6,
         "period_id": ["2026-W01"] * 6,
         "bw_wbeing_1": [3, 4, 2, 4, 3, 3],
     }
@@ -55,7 +56,7 @@ def _make_period_store() -> DataStore:
     ds._numerical_whitelist = ["bw_wbeing_1"]
     ds._observed_periods = {
         None: ["2026-W01"],
-        "Focus School Academy": ["2026-W01"],
+        "FOCUS SCHOOL ACADEMY": ["2026-W01"],
     }
     ds._lock = threading.Lock()
     ds.startup = lambda: None
@@ -158,25 +159,28 @@ def test_vintage_status_after_cut_reports_when(pinned_client, vintages_root):
     assert datetime.fromisoformat(body["created_at"]) == info.created_at
 
 
-def test_query_is_pinned_not_live(pinned_client, vintages_root):
+def test_query_is_pinned_not_live(pinned_client, vintages_root, sample_schools):
     client, fake_store = pinned_client
     cut_vintage(fake_store, vintages_root)
+    school_id = sample_schools["Focus School Academy"].id
+    headers = school_headers(client, school_id)
+    params = {"school_id": school_id, "v": ["bw_wbeing_1"]}
 
-    first = client.get("/query/", params={"v": ["bw_wbeing_1"]})
-    second = client.get("/query/", params={"v": ["bw_wbeing_1"]})
+    first = client.get("/query/", params=params, headers=headers)
+    second = client.get("/query/", params=params, headers=headers)
     assert first.status_code == 200
     assert first.json() == second.json()
 
     _mutate_one_value(fake_store)
 
-    third = client.get("/query/", params={"v": ["bw_wbeing_1"]})
+    third = client.get("/query/", params=params, headers=headers)
     assert third.json() == first.json(), (
         "a live data change leaked into /query's output before a new vintage was cut"
     )
 
     cut_vintage(fake_store, vintages_root)
 
-    fourth = client.get("/query/", params={"v": ["bw_wbeing_1"]})
+    fourth = client.get("/query/", params=params, headers=headers)
     assert fourth.json() != first.json(), (
         "cutting a new vintage should be the only thing that changes /query's output"
     )
