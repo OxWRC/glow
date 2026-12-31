@@ -171,6 +171,21 @@ while IFS= read -r xml; do
   n=$((n + 1))
 done <"$SUBMISSIONS"
 echo "[upgrade] $n ODK submissions"
+# DIAGNOSTIC (temporary): how ODK answers the API's own credentials.
+docker exec "$(svc api)" python -c '
+import os, requests
+u, h = os.environ["GLOW_ODK_API_URL"], {"Host": os.environ.get("GLOW_ODK_HOST_HEADER", "")}
+e, p = os.environ["GLOW_ODK_API_EMAIL"], os.environ["GLOW_ODK_API_PASSWORD"]
+r = requests.get(u + "/v1/projects/1/forms", auth=(e, p), headers=h, verify=False)
+print("basic", r.status_code, r.text[:300])
+t = requests.post(u + "/v1/sessions", json={"email": e, "password": p}, headers=h, verify=False)
+print("session", t.status_code, t.text[:120])
+if t.ok:
+    r = requests.get(u + "/v1/projects/1/forms", headers={**h, "Authorization": "Bearer " + t.json()["token"]}, verify=False)
+    print("bearer", r.status_code, r.text[:300])
+' || true
+via_proxy "odk.$DOMAIN" /v1/projects/1/assignments -H "Authorization: Bearer $ODK_TOKEN" || true
+echo
 api vintages cut | tee "$WORK/cut.log"
 grep -q ' ([1-9][0-9]* rows)' "$WORK/cut.log" || die "the vintage has no rows"
 via_proxy "api.$DOMAIN" "$QUERY" -o /dev/null || die "$QUERY failed before the update"
