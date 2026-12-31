@@ -1174,6 +1174,7 @@ export const contractExamplesData = [
       {
         id: 1,
         name: "Focus School Academy",
+        odk_school_id: "K7MP",
         size: "medium",
         category: "comprehensive",
         geographical_neighbor_ids: [2],
@@ -1231,6 +1232,7 @@ export const contractExamplesData = [
       {
         id: 2,
         name: "Neighbouring School",
+        odk_school_id: "Q2RO",
         size: "large",
         category: "academy",
         geographical_neighbor_ids: [1],

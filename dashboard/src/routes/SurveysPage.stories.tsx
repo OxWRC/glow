@@ -6,6 +6,7 @@ import { getExample } from "../lib/mocks/contractExamples";
 import { createHandlersFromExamples } from "../lib/mocks/handlersFromExamples";
 import { withApiResponses } from "../lib/mocks/storyHelpers";
 import { checkChar } from "../lib/studentIds";
+import { AuthProvider } from "../auth/AuthContext";
 import { SurveysPage } from "./SurveysPage";
 
 const withCheck = (p: string) => p + checkChar(p);
@@ -15,12 +16,14 @@ const UID = withCheck("7K3M9");
 /** `nextHash` adds a story-only link standing in for the next QR scan. */
 function Page({ hash = "", nextHash }: { hash?: string; nextHash?: string }) {
   return (
-    <MemoryRouter initialEntries={[`/en/surveys${hash}`]}>
-      {nextHash && <Link to={nextHash}>Next QR scan</Link>}
-      <Routes>
-        <Route path="/:locale/surveys" element={<SurveysPage />} />
-      </Routes>
-    </MemoryRouter>
+    <AuthProvider>
+      <MemoryRouter initialEntries={[`/en/surveys${hash}`]}>
+        {nextHash && <Link to={nextHash}>Next QR scan</Link>}
+        <Routes>
+          <Route path="/:locale/surveys" element={<SurveysPage />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>
   );
 }
 
@@ -62,6 +65,56 @@ export const ManualEntry: Story = {
     ).toBeVisible();
     // IDs go in the router's fragment, never a query string.
     await expect(location.search).not.toContain(UID);
+  },
+};
+
+export const ChangeOneId: Story = {
+  args: { hash: `#school=${SCHOOL}&uid=${UID}` },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const next = withCheck("7K3MA");
+    await userEvent.click(
+      await c.findByRole("button", { name: "Use different IDs" }),
+    );
+    await expect(c.getByRole("textbox", { name: "School ID" })).toHaveValue(
+      SCHOOL,
+    );
+    const uid = c.getByRole("textbox", { name: "Student ID" });
+    await expect(uid).toHaveValue(UID);
+    await userEvent.clear(uid);
+    await userEvent.type(uid, next);
+    await userEvent.click(c.getByRole("button", { name: "Show my surveys" }));
+    await expect(await c.findByText(next)).toBeVisible();
+  },
+};
+
+const mySchools = getExample("schools.user-default")!;
+
+export const SignedInSchoolSuggestions: Story = {
+  beforeEach: () => {
+    localStorage.setItem(
+      "auth",
+      JSON.stringify({ token: "t", identity: { kind: "authenticated" } }),
+    );
+    return () => localStorage.removeItem("auth");
+  },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("/api/schools", () => HttpResponse.json(mySchools.response)),
+        ...createHandlersFromExamples(),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const input = c.getByRole("textbox", { name: "School ID" });
+    await waitFor(async () => {
+      const list = (input as HTMLInputElement).list;
+      await expect(
+        [...(list?.options ?? [])].map((o) => `${o.value} ${o.label}`),
+      ).toEqual(["K7MP Focus School Academy", "Q2RO Neighbouring School"]);
+    });
   },
 };
 

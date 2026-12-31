@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { getSurveyLink, getSurveys, ApiError, type Survey } from "../lib/api";
+import {
+  getSurveyLink,
+  getSurveys,
+  listSchools,
+  ApiError,
+  type Survey,
+} from "../lib/api";
+import { useAuth } from "../auth/AuthContext";
 import { availableLocales, createI18n, type Locale } from "../lib/i18n";
 import { IdInput, IdText } from "../lib/components/IdText";
 import { isValid, normaliseId } from "../lib/studentIds";
@@ -64,6 +71,31 @@ function Surveys({ hash }: { hash: string }) {
   const [result, setResult] = useState<Result | null>(null);
   const [retries, setRetries] = useState(0);
 
+  // Signed-in staff get their schools' IDs as suggestions. The page stays
+  // public: no token, or a failed (e.g. expired) one, just means no list.
+  const { token } = useAuth();
+  const [mySchools, setMySchools] = useState<{ id: string; name: string }[]>(
+    [],
+  );
+  useEffect(() => {
+    if (!token) return;
+    let stale = false;
+    listSchools(token)
+      .then(
+        (all) =>
+          !stale &&
+          setMySchools(
+            all.flatMap((x) =>
+              x.odk_school_id ? [{ id: x.odk_school_id, name: x.name }] : [],
+            ),
+          ),
+      )
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [token]);
+
   const s = attempt ? normaliseId(attempt.school) : "";
   const u = attempt ? normaliseId(attempt.uid) : "";
   const errorOf = (v: string, name: "school" | "uid") =>
@@ -122,7 +154,7 @@ function Surveys({ hash }: { hash: string }) {
   const current = ready && result?.key === key ? result : null;
 
   return (
-    <main className="mx-auto max-w-xl p-6">
+    <div className="mx-auto max-w-xl p-6">
       <h1 className="text-2xl font-bold">{t("surveys.title")}</h1>
       {ready ? (
         <>
@@ -167,9 +199,10 @@ function Surveys({ hash }: { hash: string }) {
               type="button"
               className="btn-secondary"
               onClick={() => {
+                // Fields keep the IDs, so changing one is easy; the fragment
+                // stays until the next submit (clearing it remounts empty).
                 setAttempt(null);
                 setResult(null);
-                navigate({ hash: "" }, { replace: true });
               }}
             >
               {t("surveys.change")}
@@ -195,6 +228,11 @@ function Surveys({ hash }: { hash: string }) {
                 onChange={(e) => set(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `surveys-${id}-error` : undefined}
+                list={
+                  id === "school" && mySchools.length > 0
+                    ? "surveys-school-options"
+                    : undefined
+                }
                 className="mt-1 w-full rounded-md border border-gray-300 p-2"
               />
               {error && (
@@ -207,12 +245,22 @@ function Surveys({ hash }: { hash: string }) {
               )}
             </div>
           ))}
+          {mySchools.length > 0 && (
+            <datalist
+              id="surveys-school-options"
+              aria-label={t("surveys.yourSchools")}
+            >
+              {mySchools.map((x) => (
+                <option key={x.id} value={x.id} label={x.name} />
+              ))}
+            </datalist>
+          )}
           <button type="submit" className="btn-primary">
             {t("surveys.submit")}
           </button>
         </form>
       )}
-    </main>
+    </div>
   );
 }
 

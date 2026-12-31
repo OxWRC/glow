@@ -404,6 +404,7 @@ func TestDemoPath(t *testing.T) {
 		"exec -T api rm -f /cache/data.parquet /cache/data.etag",
 		"restart api",
 		"run --rm glow-init",
+		"restart api",
 	}
 	pos := 0
 	for _, w := range order {

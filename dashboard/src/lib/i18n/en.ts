@@ -368,6 +368,7 @@ export const en = {
     signOut: "Sign out",
     adminBadge: "admin",
     generateStudentLogins: "Student logins",
+    surveys: "Student surveys",
     api: "API",
     apiDown: "API down",
     online: "Online",
@@ -804,6 +805,7 @@ export const en = {
     intro:
       "Enter the school ID and student ID from your login card to see your surveys.",
     schoolId: "School ID",
+    yourSchools: "Your schools",
     studentId: "Student ID",
     submit: "Show my surveys",
     loading: "Loading your surveys…",

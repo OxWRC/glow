@@ -31,6 +31,11 @@ vi.mock("../runtimeConfig", () => ({
   }),
 }));
 
+const auth = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock("../auth/AuthContext", () => ({
+  useAuth: () => ({ token: auth.token }),
+}));
+
 import { SurveysPage, parseSurveyFragment, withPrefill } from "./SurveysPage";
 
 const withCheck = (p: string) => p + checkChar(p);
@@ -55,6 +60,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   urls.length = 0;
+  auth.token = null;
   history.replaceState(null, "", "/");
 });
 
@@ -235,6 +241,78 @@ describe("SurveysPage", () => {
     const [first] = await screen.findAllByRole("link", { name: /^Start/ });
     expect(first.getAttribute("href")).toContain(`=${next}&`);
     expect(screen.queryByText(UID)).toBeNull();
+  });
+
+  it("Use different IDs keeps the IDs to edit", async () => {
+    server.use(...ok);
+    const next = withCheck("7K3MA");
+    setup(`#school=${SCHOOL}&uid=${UID}`);
+    await settled("link");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use different IDs" }),
+    );
+    const value = (label: string) =>
+      (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect(value("School ID")).toBe(SCHOOL);
+    expect(value("Student ID")).toBe(UID);
+    const uidInput = screen.getByLabelText("Student ID");
+    await userEvent.clear(uidInput);
+    await userEvent.type(uidInput, next);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show my surveys" }),
+    );
+    const [first] = await settled("link");
+    expect(first.getAttribute("href")).toContain(`=${next}&`);
+  });
+
+  describe("school ID suggestions", () => {
+    const mine = getExample("schools.user-default")!;
+    const schools = (status = 200) =>
+      http.get("http://api.test/schools", ({ request }) => {
+        urls.push(request.url);
+        return status === 200
+          ? HttpResponse.json(mine.response)
+          : HttpResponse.json({ detail: "Invalid token" }, { status });
+      });
+    const options = () =>
+      [
+        ...((screen.getByLabelText("School ID") as HTMLInputElement).list
+          ?.options ?? []),
+      ].map((o) => [o.value, o.label]);
+
+    it("signed out: no request, no suggestions", async () => {
+      server.use(schools());
+      setup();
+      await screen.findByLabelText("School ID");
+      expect(options()).toEqual([]);
+      expect(urls).toEqual([]);
+    });
+
+    it("signed in: suggests your schools' IDs with names", async () => {
+      auth.token = "t";
+      server.use(schools());
+      setup();
+      await waitFor(() =>
+        expect(options()).toEqual([
+          ["K7MP", "Focus School Academy"],
+          ["Q2RO", "Neighbouring School"],
+        ]),
+      );
+    });
+
+    it("a rejected token leaves the public form working", async () => {
+      auth.token = "expired";
+      server.use(schools(401), ...ok);
+      setup();
+      await waitFor(() => expect(urls).toHaveLength(1));
+      expect(options()).toEqual([]);
+      await userEvent.type(screen.getByLabelText("School ID"), SCHOOL);
+      await userEvent.type(screen.getByLabelText("Student ID"), UID);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Show my surveys" }),
+      );
+      await settled("link");
+    });
   });
 
   it("explains an unknown school", async () => {
