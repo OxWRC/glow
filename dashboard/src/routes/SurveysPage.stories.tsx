@@ -111,9 +111,10 @@ export const SignedInSchoolSuggestions: Story = {
     const input = c.getByRole("textbox", { name: "School ID" });
     await waitFor(async () => {
       const list = (input as HTMLInputElement).list;
-      await expect(
-        [...(list?.options ?? [])].map((o) => `${o.value} ${o.label}`),
-      ).toEqual(["K7MP Focus School Academy", "Q2RO Neighbouring School"]);
+      await expect([...(list?.options ?? [])].map((o) => o.value)).toEqual([
+        "K7MP — Focus School Academy",
+        "Q2RO — Neighbouring School",
+      ]);
     });
   },
 };
